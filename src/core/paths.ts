@@ -22,5 +22,6 @@ export function dataDir(): string {
 
 export const dbPath = (): string => path.join(dataDir(), 'octopus.db')
 export const attachmentsDir = (): string => ensure(path.join(dataDir(), 'attachments'))
+export const avatarsDir = (): string => ensure(path.join(dataDir(), 'avatars'))
 export const logsDir = (): string => ensure(path.join(dataDir(), 'logs'))
 export const tmpDir = (): string => ensure(path.join(dataDir(), 'tmp'))

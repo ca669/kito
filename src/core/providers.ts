@@ -52,6 +52,9 @@ export const PRESETS: Record<string, ServerConfig> = {
   icloud: P('icloud', 'iCloud Mail', 'imap.mail.me.com', 'smtp.mail.me.com', 587, { hint: 'iCloud: use an app-specific password from appleid.apple.com.' }),
   aol: P('aol', 'AOL Mail', 'imap.aol.com', 'smtp.aol.com', 465),
   fastmail: P('fastmail', 'Fastmail', 'imap.fastmail.com', 'smtp.fastmail.com', 465),
+  mailbox: P('mailbox', 'mailbox.org', 'imap.mailbox.org', 'smtp.mailbox.org', 465, {
+    hint: 'mailbox.org: use your full email address and password (or an app password if 2FA is enabled).',
+  }),
   zoho: P('zoho', 'Zoho Mail', 'imap.zoho.eu', 'smtp.zoho.eu', 465),
   mailcom: P('mailcom', 'mail.com', 'imap.mail.com', 'smtp.mail.com', 587, {
     hint: 'mail.com: turn on POP3/IMAP access in the mailbox settings on mail.com.',
@@ -97,6 +100,7 @@ const DOMAIN_MAP: Record<string, string> = {
   'mac.com': 'icloud',
   'aol.com': 'aol',
   'fastmail.com': 'fastmail',
+  'mailbox.org': 'mailbox',
   'zoho.com': 'zoho',
   'zohomail.eu': 'zoho',
   'mail.com': 'mailcom',
@@ -124,6 +128,7 @@ const MX_MAP: [RegExp, string][] = [
   [/yahoodns\.net$/i, 'yahoo'],
   [/icloud\.com$|me\.com$/i, 'icloud'],
   [/messagingengine\.com$/i, 'fastmail'],
+  [/mailbox\.org$/i, 'mailbox'],
   [/zoho\.(com|eu)$/i, 'zoho'],
   [/mail\.com$|gmx\.(net|com)$/i, 'mailcom'],
   [/home\.pl$/i, 'homepl'],

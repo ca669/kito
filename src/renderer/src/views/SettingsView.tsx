@@ -1,5 +1,5 @@
 import {
-  Bell, Bot, CalendarDays, ChevronLeft, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
+  Bell, Bot, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
 } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import type { Account, AgentAccess, AppSettings, Rule, RuleAction, RuleCondition, Signature, Template } from '../../../shared/types'
@@ -78,7 +78,7 @@ function AccountsTab() {
             <div key={a.id} className="flex items-center gap-3 border-b border-line py-3 last:border-0">
               <span className="h-3 w-3 rounded-full" style={{ background: a.color || 'var(--accent)' }} />
               <div className="min-w-0 flex-1">
-                <div className="font-medium">{a.name} <span className="font-normal text-muted">&lt;{a.email}&gt;</span></div>
+                <div className="font-medium">{a.label || a.name} <span className="font-normal text-muted">&lt;{a.email}&gt;</span></div>
                 <div className="text-[12px] text-muted">
                   {a.imap_host} · {a.auth === 'password' ? t('password') : 'OAuth'} · {st?.state === 'error' ? <span className="text-danger">{st.error}</span> : a.last_sync ? t('synced {when}', { when: fullDate(a.last_sync) }) : t('not synced yet')}
                 </div>
@@ -139,16 +139,32 @@ function OAuthClients() {
   )
 }
 
+const ACCOUNT_COLORS = [
+  '#5b4cf0',
+  '#3b82f6',
+  '#06b6d4',
+  '#10b981',
+  '#84cc16',
+  '#f59e0b',
+  '#f97316',
+  '#ef4444',
+  '#ec4899',
+  '#64748b',
+]
+
 function EditAccount({ account, onClose, onError }: { account: Account; onClose: () => void; onError: (m: string) => void }) {
   const [a, setA] = useState(account)
   const [password, setPassword] = useState('')
   const [alias, setAlias] = useState('')
+  const [showServers, setShowServers] = useState(false)
   const [busy, setBusy] = useState(false)
+  const activeColor = (a.color || ACCOUNT_COLORS[0]).toLowerCase()
+  const isCustomColor = !ACCOUNT_COLORS.includes(activeColor)
   const save = async () => {
     setBusy(true)
     try {
       const patch: Record<string, unknown> = {
-        name: a.name, color: a.color, sync_days: a.sync_days, notify: a.notify, enabled: a.enabled,
+        name: a.name, label: a.label || '', color: a.color, sync_days: a.sync_days, notify: a.notify, enabled: a.enabled,
         imap_host: a.imap_host, imap_port: a.imap_port, imap_secure: a.imap_secure, smtp_host: a.smtp_host, smtp_port: a.smtp_port, smtp_secure: a.smtp_secure, username: a.username,
       }
       if (password) patch.password = password
@@ -161,7 +177,7 @@ function EditAccount({ account, onClose, onError }: { account: Account; onClose:
     setBusy(false)
   }
   return (
-    <Modal open onClose={onClose} title={t('Account {email}', { email: account.email })} width={600} footer={
+    <Modal open onClose={onClose} title={t('Account {email}', { email: account.email })} width={640} footer={
       <>
         <Button variant="danger" className="mr-auto" onClick={async () => {
           if (!window.confirm(t('Remove the account {email} from Octopus Mail? Your mail on the server stays untouched.', { email: account.email }))) return
@@ -172,26 +188,93 @@ function EditAccount({ account, onClose, onError }: { account: Account; onClose:
         <Button variant="primary" disabled={busy} onClick={() => void save()}>{busy && <Spinner />} {t('Save')}</Button>
       </>
     }>
-      <div className="grid grid-cols-2 max-md:grid-cols-1 gap-x-4 p-5">
+      <div className="grid grid-cols-2 max-md:grid-cols-1 gap-x-4 gap-y-1 p-5">
+        <div className="col-span-2 pb-1">
+          <Field label={t('Color')}>
+            <div className="flex flex-wrap items-center gap-2.5 py-1">
+              {ACCOUNT_COLORS.map((hex) => {
+                const selected = activeColor === hex
+                return (
+                  <button
+                    key={hex}
+                    type="button"
+                    title={hex}
+                    onClick={() => setA({ ...a, color: hex })}
+                    className="flex h-6 w-6 items-center justify-center rounded-full transition-transform hover:scale-110"
+                    style={{
+                      background: hex,
+                      boxShadow: selected ? `0 0 0 2px var(--surface), 0 0 0 4px ${hex}` : undefined,
+                    }}
+                  >
+                    {selected && <Check size={13} className="text-white" />}
+                  </button>
+                )
+              })}
+              <label
+                title={t('Custom color (RGB)')}
+                className={cx(
+                  'relative inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-colors hover:bg-hover',
+                  isCustomColor ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface text-muted',
+                )}
+              >
+                {isCustomColor ? (
+                  <span className="h-3 w-3 rounded-full border border-black/15" style={{ background: activeColor }} />
+                ) : (
+                  <Palette size={12} />
+                )}
+                <span>RGB</span>
+                <input
+                  type="color"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  value={activeColor}
+                  onChange={(e) => setA({ ...a, color: e.target.value })}
+                />
+              </label>
+            </div>
+          </Field>
+        </div>
         <Field label={t('Sender name')}><input className={inputCls} value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} /></Field>
-        <Field label={t('Color')}><input type="color" className="h-9 w-20 rounded-lg border border-line bg-surface" value={a.color || '#5b4cf0'} onChange={(e) => setA({ ...a, color: e.target.value })} /></Field>
-        <Field label={t('New password (leave empty to keep the current one)')}><input className={inputCls} type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-        <Field label={t('Sync history (days)')}><input className={inputCls} value={a.sync_days} onChange={(e) => setA({ ...a, sync_days: Number(e.target.value) || 90 })} /></Field>
+        <Field label={t('Mailbox name')} hint={t('Shown in the left sidebar (optional).')}>
+          <input className={inputCls} placeholder={t('e.g. Personal, Work')} value={a.label || ''} onChange={(e) => setA({ ...a, label: e.target.value })} />
+        </Field>
         <Field label={t('Notifications')}>
           <Select value={a.notify} onChange={(v) => setA({ ...a, notify: v })} options={[{ value: 'smart', label: t('Smart (people and priority senders)') }, { value: 'all', label: t('All') }, { value: 'none', label: t('Off') }]} />
         </Field>
-        <Field label={t('Add alias (sender address)')}><input className={inputCls} placeholder={t('e.g. office@yourcompany.com')} value={alias} onChange={(e) => setAlias(e.target.value)} /></Field>
-        <div className="col-span-2"><Toggle checked={a.enabled} onChange={(v) => setA({ ...a, enabled: v })} label={t('Account enabled')} hint={t('A disabled account is not synced.')} /></div>
-        <div className="col-span-2 mt-2 text-[12.5px] font-semibold text-muted">{t('Servers')}</div>
-        <Field label="IMAP"><input className={inputCls} value={a.imap_host} onChange={(e) => setA({ ...a, imap_host: e.target.value })} /></Field>
-        <Field label={t('IMAP port')}><input className={inputCls} value={a.imap_port} onChange={(e) => setA({ ...a, imap_port: Number(e.target.value) })} /></Field>
-        <Field label="SMTP"><input className={inputCls} value={a.smtp_host} onChange={(e) => setA({ ...a, smtp_host: e.target.value })} /></Field>
-        <Field label={t('SMTP port')}><input className={inputCls} value={a.smtp_port} onChange={(e) => setA({ ...a, smtp_port: Number(e.target.value) })} /></Field>
-        <Field label={t('Username')}><input className={inputCls} value={a.username} onChange={(e) => setA({ ...a, username: e.target.value })} /></Field>
-        <div className="flex flex-col justify-end">
-          <Toggle checked={a.imap_secure} onChange={(v) => setA({ ...a, imap_secure: v })} label="IMAP SSL" />
-          <Toggle checked={a.smtp_secure} onChange={(v) => setA({ ...a, smtp_secure: v })} label="SMTP SSL (465)" />
+        <Field label={t('Sync history (days)')}><input className={inputCls} value={a.sync_days} onChange={(e) => setA({ ...a, sync_days: Number(e.target.value) || 90 })} /></Field>
+        <div className="col-span-2">
+          <Field label={t('Add alias (sender address)')}><input className={inputCls} placeholder={t('e.g. office@yourcompany.com')} value={alias} onChange={(e) => setAlias(e.target.value)} /></Field>
         </div>
+        <div className="col-span-2">
+          <Toggle checked={a.enabled} onChange={(v) => setA({ ...a, enabled: v })} label={t('Account enabled')} hint={t('A disabled account is not synced.')} />
+        </div>
+        <div className="col-span-2 mt-2 border-t border-line pt-2">
+          <button
+            type="button"
+            onClick={() => setShowServers((v) => !v)}
+            className="flex items-center gap-1.5 py-1 text-[12.5px] font-semibold text-muted hover:text-fg"
+          >
+            {showServers ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            {t('Servers')}
+          </button>
+        </div>
+        {showServers && (
+          <>
+            <Field label="IMAP"><input className={inputCls} value={a.imap_host} onChange={(e) => setA({ ...a, imap_host: e.target.value })} /></Field>
+            <Field label={t('IMAP port')}><input className={inputCls} value={a.imap_port} onChange={(e) => setA({ ...a, imap_port: Number(e.target.value) })} /></Field>
+            <Field label="SMTP"><input className={inputCls} value={a.smtp_host} onChange={(e) => setA({ ...a, smtp_host: e.target.value })} /></Field>
+            <Field label={t('SMTP port')}><input className={inputCls} value={a.smtp_port} onChange={(e) => setA({ ...a, smtp_port: Number(e.target.value) })} /></Field>
+            <Field label={t('Username')}><input className={inputCls} value={a.username} onChange={(e) => setA({ ...a, username: e.target.value })} /></Field>
+            {a.auth === 'password' && (
+              <Field label={t('New password (leave empty to keep the current one)')}>
+                <input className={inputCls} type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </Field>
+            )}
+            <div className="col-span-2 flex gap-6 pt-1">
+              <Toggle checked={a.imap_secure} onChange={(v) => setA({ ...a, imap_secure: v })} label="IMAP SSL" />
+              <Toggle checked={a.smtp_secure} onChange={(v) => setA({ ...a, smtp_secure: v })} label="SMTP SSL (465)" />
+            </div>
+          </>
+        )}
       </div>
     </Modal>
   )
@@ -220,6 +303,12 @@ function GeneralTab() {
         <Field label={t('Undo send window: {n} s', { n: s.undoSendSeconds })}>
           <input type="range" min={0} max={30} value={s.undoSendSeconds} onChange={(e) => set({ undoSendSeconds: Number(e.target.value) })} />
         </Field>
+        <Toggle
+          checked={s.composeInDialog ?? true}
+          onChange={(v) => set({ composeInDialog: v })}
+          label={t('Open compose and reply in a dialog')}
+          hint={t('When off, replies and forwards open inline below the conversation.')}
+        />
       </Section>
     </>
   )
@@ -230,6 +319,7 @@ function InboxTab() {
   return (
     <>
       <Section title="Smart Inbox" hint={t('Automatically sorts mail into People, Notifications and Newsletters (based on headers, Gmail categories and your choices).')}>
+        <Toggle checked={s.unifiedInbox ?? true} onChange={(v) => set({ unifiedInbox: v })} label={t('Show unified mailbox (All accounts)')} hint={t('When off, the sidebar shows only your individual mailboxes.')} />
         <Toggle checked={s.smartInbox} onChange={(v) => set({ smartInbox: v })} label={t('Turn on Smart Inbox')} />
         <Toggle checked={s.groupNotifications} onChange={(v) => set({ groupNotifications: v })} label={t('Group notifications into one card')} />
         <Toggle checked={s.groupNewsletters} onChange={(v) => set({ groupNewsletters: v })} label={t('Group newsletters into one card')} />
@@ -242,6 +332,7 @@ function InboxTab() {
         <Field label={t('Remote images in messages')}>
           <Select value={s.loadRemoteImages} onChange={(v) => set({ loadRemoteImages: v })} options={[{ value: 'contacts', label: t('Only from people I know') }, { value: 'always', label: t('Always') }, { value: 'never', label: t('Never (ask)') }]} />
         </Field>
+        <Toggle checked={s.loadSenderLogos ?? true} onChange={(v) => set({ loadSenderLogos: v })} label={t('Load sender logos')} hint={t('Shows company logos for sender domains (cached locally, skips personal email providers).')} />
         <Toggle checked={s.blockTrackers} onChange={(v) => set({ blockTrackers: v })} label={t('Block tracking pixels')} hint={t('Removes the invisible images senders use to check whether you have read their message.')} />
       </Section>
       <Section title={t('Snooze & reminders')}>

@@ -1,12 +1,13 @@
 import Placeholder from '@tiptap/extension-placeholder'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
+import DOMPurify from 'dompurify'
 import {
   AlarmClock, Bold, ChevronDown, Clock, FileText, Italic, Link2, List, ListOrdered, Maximize2, Minimize2, Paperclip, Quote, RemoveFormatting,
   Send, Signature, Sparkles, Strikethrough, Trash2, Underline as UnderlineIcon, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Address, Contact, DraftAttachment, DraftView, Template } from '../../../shared/types'
+import type { Address, Contact, DraftAttachment, DraftView, Signature as SignatureModel, Template } from '../../../shared/types'
 import { availablePresets, formatWhen, parseWhen, presetLabel, presetTime } from '../../../shared/when'
 import { api, errorText, stream } from '../lib/api'
 import { displayName, fileSize, mdToHtml, stripSignatureHtml } from '../lib/format'
@@ -134,7 +135,7 @@ function Toolbar({ editor }: { editor: Editor | null }) {
   )
 }
 
-function WhenMenu({ kind, anchor, onPick, onClose }: { kind: 'send' | 'remind'; anchor: { x: number; y: number } | null; onPick: (ts: number) => void; onClose: () => void }) {
+function WhenMenu({ kind, anchor, onPick, onClose }: { kind: 'send' | 'remind'; anchor: { x: number; y: number; placement?: 'down' | 'up' } | null; onPick: (ts: number) => void; onClose: () => void }) {
   const settings = useStore((s) => s.settings)
   const cfg = { morningHour: settings?.snoozeMorningHour ?? 8, eveningHour: settings?.snoozeEveningHour ?? 18 }
   const presets = availablePresets(kind === 'send' ? 'send' : 'remind', new Date(), cfg)
@@ -166,11 +167,16 @@ export default function Composer({ request }: { request: ComposerRequest }) {
   const [attachments, setAttachments] = useState<DraftAttachment[]>([])
   const [signature, setSignature] = useState(true)
   const [remindAt, setRemindAt] = useState<number | null>(null)
-  const [identities, setIdentities] = useState<{ email: string; name: string; account_id: number }[]>([])
+  const [identities, setIdentities] = useState<{ email: string; name: string; account_id: number; is_default?: number; signature_id?: number | null }[]>([])
+  const [signatures, setSignatures] = useState<SignatureModel[]>([])
   const [saving, setSaving] = useState(false)
   const [sending, setSending] = useState(false)
   const [aiBusy, setAiBusy] = useState(false)
-  const [menus, setMenus] = useState<{ which: 'send' | 'remind' | 'ai' | 'tpl'; x: number; y: number } | null>(null)
+  const [menus, setMenus] = useState<{ which: 'send' | 'remind' | 'ai' | 'tpl'; x: number; y: number; placement: 'up' } | null>(null)
+  const openMenu = (which: 'send' | 'remind' | 'ai' | 'tpl', el: HTMLElement) => {
+    const r = el.getBoundingClientRect()
+    setMenus({ which, x: r.left, y: r.top, placement: 'up' })
+  }
   const [templates, setTemplates] = useState<Template[]>([])
   const [expanded, setExpanded] = useState(false)
   const [dragOver, setDragOver] = useState(false)
@@ -204,8 +210,11 @@ export default function Composer({ request }: { request: ComposerRequest }) {
     let cancelled = false
     void (async () => {
       try {
-        const ids = await api.listIdentities()
-        if (!cancelled) setIdentities(ids as typeof identities)
+        const [ids, sigs] = await Promise.all([api.listIdentities(), api.listSignatures()])
+        if (!cancelled) {
+          setIdentities(ids as typeof identities)
+          setSignatures(sigs)
+        }
         let d: DraftView
         const pre = request.prefill
         // replying in a conversation that already has an unsent reply continues that draft
@@ -437,6 +446,19 @@ export default function Composer({ request }: { request: ComposerRequest }) {
     { label: t('Custom instruction…'), onClick: () => void runAi('custom') },
   ]
 
+  const activeIdentity = identities.find((i) => i.email.toLowerCase() === from.toLowerCase())
+    || identities.find((i) => i.account_id === draft?.account_id && i.is_default)
+    || identities.find((i) => i.account_id === draft?.account_id)
+  const activeSignature = activeIdentity?.signature_id
+    ? signatures.find((s) => s.id === activeIdentity.signature_id)
+    : undefined
+  const activeSignatureHtml = activeSignature?.html?.trim()
+    ? DOMPurify.sanitize(activeSignature.html)
+    : ''
+  const signatureHasBlockHtml = activeSignature?.html
+    ? /<(p|div|br|table|ul|ol|li|h[1-6])\b/i.test(activeSignature.html)
+    : false
+
   const body = (
     <div
       className={cx('flex flex-col overflow-hidden rounded-xl border bg-surface', dragOver ? 'border-accent' : 'border-line', request.inline ? 'shadow-sm' : 'h-full max-md:rounded-none max-md:border-0')}
@@ -485,7 +507,18 @@ export default function Composer({ request }: { request: ComposerRequest }) {
       />
       <div className={cx('min-h-0 flex-1 overflow-y-auto px-4 py-3', request.inline ? 'max-h-[460px]' : '')} onClick={() => editor?.commands.focus()}>
         <EditorContent editor={editor} />
-        {signature && <div className="mt-2 select-none border-t border-dashed border-line pt-2 text-[12px] text-faint">{t('Your signature will be added automatically')}</div>}
+        {signature && activeSignatureHtml && (
+          <div
+            className="mt-4 select-none border-t border-dashed border-line pt-2 text-[13px] text-muted [&_a]:text-accent [&_a]:underline"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-1 text-[12px] text-faint">-- </div>
+            <div
+              className={signatureHasBlockHtml ? undefined : 'whitespace-pre-wrap'}
+              dangerouslySetInnerHTML={{ __html: activeSignatureHtml }}
+            />
+          </div>
+        )}
         {(request.mode === 'reply' || request.mode === 'replyall' || request.mode === 'forward' || draft?.reply_to_message_id || draft?.forward_of_message_id) && (
           <div className="mt-1 select-none text-[12px] text-faint">{draft?.reply_kind === 'forward' || request.mode === 'forward' ? t('The forwarded message (with attachments) will be included') : t('The conversation history will be included as a quote')}</div>
         )}
@@ -505,11 +538,11 @@ export default function Composer({ request }: { request: ComposerRequest }) {
           <Button variant="primary" className="rounded-r-none" disabled={sending || !draft} onClick={() => void send()} title={t('Send (Ctrl+Enter)')}>
             {sending ? <Spinner /> : <Send size={14} />} {t('Send')}
           </Button>
-          <Button variant="primary" className="rounded-l-none border-l border-white/25 px-2" disabled={sending || !draft} title={t('Send later')} onClick={(e) => setMenus({ which: 'send', x: e.clientX, y: e.clientY - 280 })}>
+          <Button variant="primary" className="rounded-l-none border-l border-white/25 px-2" disabled={sending || !draft} title={t('Send later')} onClick={(e) => openMenu('send', e.currentTarget)}>
             <ChevronDown size={14} />
           </Button>
         </div>
-        <IconButton title={remindAt ? t('I’ll remind you {when} if no one replies', { when: formatWhen(remindAt) }) : t('Remind me if no reply')} active={!!remindAt} onClick={(e) => (remindAt ? setRemindAt(null) : setMenus({ which: 'remind', x: e.clientX, y: e.clientY - 280 }))}>
+        <IconButton title={remindAt ? t('I’ll remind you {when} if no one replies', { when: formatWhen(remindAt) }) : t('Remind me if no reply')} active={!!remindAt} onClick={(e) => (remindAt ? setRemindAt(null) : openMenu('remind', e.currentTarget))}>
           <AlarmClock size={16} />
         </IconButton>
         {/* text formatting does not fit next to the other tools on a phone */}
@@ -520,13 +553,12 @@ export default function Composer({ request }: { request: ComposerRequest }) {
         <div className="mx-1 h-5 w-px bg-line" />
         <IconButton title={t('Attach files')} onClick={async () => setAttachments([...attachments, ...(await window.octo.pickFiles())])}><Paperclip size={16} /></IconButton>
         <IconButton title={t('Templates')} onClick={async (e) => {
-          const x = e.clientX
-          const y = e.clientY
+          const el = e.currentTarget
           setTemplates(await api.listTemplates())
-          setMenus({ which: 'tpl', x, y: y - 240 })
+          openMenu('tpl', el)
         }}><FileText size={16} /></IconButton>
         <IconButton title={signature ? t('Turn off signature') : t('Turn on signature')} active={signature} onClick={() => setSignature(!signature)}><Signature size={16} /></IconButton>
-        <IconButton title={t('AI: write and edit')} onClick={(e) => setMenus({ which: 'ai', x: e.clientX, y: e.clientY - 360 })}>
+        <IconButton title={t('AI: write and edit')} onClick={(e) => openMenu('ai', e.currentTarget)}>
           {aiBusy ? <Spinner /> : <Sparkles size={16} className="text-accent" />}
         </IconButton>
         <span className="flex-1" />

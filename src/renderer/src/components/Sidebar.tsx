@@ -41,12 +41,33 @@ function Item({
   )
 }
 
-function Section({ title, children, defaultOpen = true, right }: { title: string; children: ReactNode; defaultOpen?: boolean; right?: ReactNode }) {
-  const [open, setOpen] = useState(defaultOpen)
+function Section({ title, children, defaultOpen = true, right, storageKey, first }: { title: string; children: ReactNode; defaultOpen?: boolean; right?: ReactNode; storageKey?: string; first?: boolean }) {
+  const [open, setOpen] = useState(() => {
+    if (!storageKey) return defaultOpen
+    try {
+      const saved = localStorage.getItem(storageKey)
+      if (saved === '0') return false
+      if (saved === '1') return true
+    } catch {
+      /* ignore */
+    }
+    return defaultOpen
+  })
+  const toggle = () => {
+    const next = !open
+    setOpen(next)
+    if (storageKey) {
+      try {
+        localStorage.setItem(storageKey, next ? '1' : '0')
+      } catch {
+        /* ignore */
+      }
+    }
+  }
   return (
-    <div className="mt-3">
+    <div className={first ? 'mt-1' : 'mt-3'}>
       <div className="group flex items-center px-2.5 pb-1">
-        <button onClick={() => setOpen(!open)} className="flex flex-1 items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-faint hover:text-muted">
+        <button onClick={toggle} className="flex flex-1 items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-faint hover:text-muted">
           {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
           {title}
         </button>
@@ -141,25 +162,35 @@ export default function Sidebar() {
       </div>
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        <Item icon={<Inbox size={15} />} label={settings?.smartInbox === false ? t('Inbox') : t('Smart Inbox')} count={c?.inboxUnread} refTo={{ kind: 'smart' }} />
-        {settings?.smartInbox !== false && (
-          <div className="ml-3 border-l border-line pl-1.5">
-            <Item icon={<Users size={14} />} label={t('People')} count={c?.categories.people} refTo={{ kind: 'category', category: 'people' }} color="var(--people)" dim />
-            <Item icon={<Bell size={14} />} label={t('Notifications')} count={c?.categories.notification} refTo={{ kind: 'category', category: 'notification' }} color="var(--notification)" dim />
-            <Item icon={<Newspaper size={14} />} label={t('Newsletters')} count={c?.categories.newsletter} refTo={{ kind: 'category', category: 'newsletter' }} color="var(--newsletter)" dim />
-          </div>
+        {settings?.unifiedInbox !== false && (
+          <Section
+            title={t('All accounts')}
+            storageKey="octo.section.unified"
+            defaultOpen={true}
+            first
+            right={c?.inboxUnread ? <span className="text-[11.5px] tabular-nums text-muted">{c.inboxUnread > 999 ? '999+' : c.inboxUnread}</span> : undefined}
+          >
+            <Item icon={<Inbox size={15} />} label={settings?.smartInbox === false ? t('Inbox') : t('Smart Inbox')} count={c?.inboxUnread} refTo={{ kind: 'smart' }} />
+            {settings?.smartInbox !== false && (
+              <div className="ml-3 border-l border-line pl-1.5">
+                <Item icon={<Users size={14} />} label={t('People')} count={c?.categories.people} refTo={{ kind: 'category', category: 'people' }} color="var(--people)" dim />
+                <Item icon={<Bell size={14} />} label={t('Notifications')} count={c?.categories.notification} refTo={{ kind: 'category', category: 'notification' }} color="var(--notification)" dim />
+                <Item icon={<Newspaper size={14} />} label={t('Newsletters')} count={c?.categories.newsletter} refTo={{ kind: 'category', category: 'newsletter' }} color="var(--newsletter)" dim />
+              </div>
+            )}
+            {!!c?.newsenders && <Item icon={<ShieldQuestion size={15} />} label={t('New senders')} count={c.newsenders} refTo={{ kind: 'newsenders' }} color="var(--warning)" />}
+            <Item icon={<Pin size={15} />} label={t('Pinned')} count={c?.pinned} refTo={{ kind: 'pinned' }} color="var(--pin)" />
+            <Item icon={<Clock size={15} />} label={t('Snoozed')} count={c?.snoozed} refTo={{ kind: 'snoozed' }} />
+            <Item icon={<Coffee size={15} />} label={t('Set Aside')} count={c?.setaside} refTo={{ kind: 'setaside' }} />
+            <Item icon={<AlarmClock size={15} />} label={t('Reminders')} count={c?.reminders} refTo={{ kind: 'reminders' }} />
+            <Item icon={<Send size={15} />} label={t('Scheduled')} count={c?.scheduled} refTo={{ kind: 'scheduled' }} />
+            <Item icon={<FileEdit size={15} />} label={t('Drafts')} count={c?.drafts} refTo={{ kind: 'local-drafts' }} />
+            <Item icon={<Send size={15} />} label={t('Sent')} refTo={{ kind: 'unified', role: 'sent' }} dim />
+            <Item icon={<Archive size={15} />} label={t('Archive')} refTo={{ kind: 'unified', role: 'archive' }} dim />
+            <Item icon={<TriangleAlert size={15} />} label={t('Spam')} refTo={{ kind: 'unified', role: 'junk' }} dim />
+            <Item icon={<Trash2 size={15} />} label={t('Trash')} refTo={{ kind: 'unified', role: 'trash' }} dim />
+          </Section>
         )}
-        {!!c?.newsenders && <Item icon={<ShieldQuestion size={15} />} label={t('New senders')} count={c.newsenders} refTo={{ kind: 'newsenders' }} color="var(--warning)" />}
-        <Item icon={<Pin size={15} />} label={t('Pinned')} count={c?.pinned} refTo={{ kind: 'pinned' }} color="var(--pin)" />
-        <Item icon={<Clock size={15} />} label={t('Snoozed')} count={c?.snoozed} refTo={{ kind: 'snoozed' }} />
-        <Item icon={<Coffee size={15} />} label={t('Set Aside')} count={c?.setaside} refTo={{ kind: 'setaside' }} />
-        <Item icon={<AlarmClock size={15} />} label={t('Reminders')} count={c?.reminders} refTo={{ kind: 'reminders' }} />
-        <Item icon={<Send size={15} />} label={t('Scheduled')} count={c?.scheduled} refTo={{ kind: 'scheduled' }} />
-        <Item icon={<FileEdit size={15} />} label={t('Drafts')} count={c?.drafts} refTo={{ kind: 'local-drafts' }} />
-        <Item icon={<Send size={15} />} label={t('Sent')} refTo={{ kind: 'unified', role: 'sent' }} dim />
-        <Item icon={<Archive size={15} />} label={t('Archive')} refTo={{ kind: 'unified', role: 'archive' }} dim />
-        <Item icon={<TriangleAlert size={15} />} label={t('Spam')} refTo={{ kind: 'unified', role: 'junk' }} dim />
-        <Item icon={<Trash2 size={15} />} label={t('Trash')} refTo={{ kind: 'unified', role: 'trash' }} dim />
 
         {smartFolders.length > 0 && (
           <Section title={t('Smart folders')}>
@@ -184,7 +215,7 @@ export default function Sidebar() {
           return (
             <Section
               key={a.id}
-              title={a.name && a.name !== a.email.split('@')[0] ? `${a.name}` : a.email}
+              title={a.label?.trim() || (a.name && a.name !== a.email.split('@')[0] ? a.name : a.email)}
               defaultOpen={isOpen}
               right={
                 <span className="flex items-center gap-1">

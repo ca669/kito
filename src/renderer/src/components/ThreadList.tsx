@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
-  AlarmClock, Archive, Bell, BellOff, Check, ChevronDown, ChevronRight, Clock, Coffee, Flag, FolderInput, Inbox, MailOpen, Mail, Newspaper,
+  AlarmClock, Archive, Bell, BellOff, Check, ChevronDown, ChevronRight, Circle, Clock, Coffee, Flag, FolderInput, Inbox, MailOpen, Mail, Newspaper,
   Paperclip, Pin, PinOff, RefreshCw, ShieldCheck, ShieldX, Star, Trash2, TriangleAlert, Users, X,
 } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
@@ -88,48 +88,125 @@ function useMailboxTitle(): string {
   }
 }
 
+type DragAction = 'archive' | 'read' | 'unread' | 'trash'
+type DragSweep = { action: DragAction; startIndex: number; currentIndex: number }
+
 const ThreadRow = memo(function ThreadRow({
-  t: th, selected, checked, nested, compact, onOpen, onCheck, onMenu,
+  t: th, rowIndex, selected, checked, nested, compact, dragTone, isDragging, onOpen, onCheck, onMenu, onStartDrag, onDragEnter,
 }: {
-  t: ThreadSummary; selected: boolean; checked: boolean; nested?: boolean; compact: boolean
+  t: ThreadSummary; rowIndex: number; selected: boolean; checked: boolean; nested?: boolean; compact: boolean
+  dragTone: DragAction | null; isDragging: boolean
   onOpen: (t: ThreadSummary, e: React.MouseEvent) => void; onCheck: (t: ThreadSummary, e: React.MouseEvent) => void; onMenu: (t: ThreadSummary, e: React.MouseEvent) => void
+  onStartDrag: (action: DragAction, rowIndex: number, e: React.PointerEvent) => void
+  onDragEnter: (rowIndex: number) => void
 }) {
-  const { act, accounts } = useStore()
-  const showAccount = accounts.length > 1
+  const { settings } = useStore()
+  const showLogo = settings?.loadSenderLogos !== false
   const names = th.participants.length > 1 && th.message_count > 1
     ? th.participants.slice(-3).map((p) => (p.name === 'Ja' || p.name === t('Me') ? t('Me') : displayName(p).split(' ')[0])).join(', ')
     : displayName(th.from)
-  const setSnooze = () => useStore.setState({ snoozeFor: [th.thread_id], pickerMode: 'snooze' })
+  const readAction: DragAction = th.unread ? 'read' : 'unread'
+  const stripBtn = compact ? 'h-[17px] w-[17px]' : 'h-[19px] w-[19px]'
+  const rowBg = dragTone === 'trash'
+    ? 'bg-danger/15'
+    : dragTone === 'archive'
+      ? 'bg-success/15'
+      : dragTone === 'read' || dragTone === 'unread'
+        ? 'bg-accent-soft'
+        : selected
+          ? 'bg-accent-soft'
+          : checked
+            ? 'bg-accent-soft/60'
+            : 'hover:bg-hover'
   return (
     <div
       onClick={(e) => onOpen(th, e)}
       onContextMenu={(e) => onMenu(th, e)}
+      onPointerEnter={() => isDragging && onDragEnter(rowIndex)}
       className={cx(
-        'group relative flex cursor-default gap-3 border-b border-line/60 px-3.5 transition-colors',
+        'group relative flex cursor-default gap-2 border-b border-line/60 pl-1.5 pr-3.5 transition-colors',
         compact ? 'py-2' : 'py-2.5',
-        nested && 'pl-7',
-        selected ? 'bg-accent-soft' : checked ? 'bg-accent-soft/60' : 'hover:bg-hover',
+        nested && 'pl-5',
+        rowBg,
       )}
     >
-      {th.unread && <span className="absolute left-1.5 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-accent" />}
+      <div className="relative flex w-5 shrink-0 items-center justify-center">
+        {th.unread && (
+          <span
+            className={cx(
+              'pointer-events-none h-2 w-2 rounded-full bg-accent transition-opacity',
+              dragTone ? 'opacity-0' : 'group-hover:opacity-0',
+            )}
+          />
+        )}
+        <div
+          className={cx(
+            'absolute inset-0 flex flex-col items-center justify-center transition-opacity',
+            compact ? 'gap-0' : 'gap-0.5',
+            dragTone ? 'opacity-100 pointer-events-auto' : isDragging ? 'opacity-0 pointer-events-none' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto',
+          )}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            title={t('Done (E)')}
+            onPointerDown={(e) => onStartDrag('archive', rowIndex, e)}
+            className={cx(
+              'flex items-center justify-center rounded-full transition-colors',
+              stripBtn,
+              dragTone === 'archive'
+                ? 'bg-success text-white'
+                : 'text-muted hover:bg-success/15 hover:text-success',
+            )}
+          >
+            <Check size={12} />
+          </button>
+          <button
+            type="button"
+            title={th.unread ? t('Mark as read') : t('Mark as unread')}
+            onPointerDown={(e) => onStartDrag(readAction, rowIndex, e)}
+            className={cx(
+              'flex items-center justify-center rounded-full transition-colors',
+              stripBtn,
+              dragTone === 'read' || dragTone === 'unread'
+                ? 'bg-accent text-accent-fg'
+                : 'text-muted hover:bg-accent-soft hover:text-accent',
+            )}
+          >
+            <Circle size={10} className={th.unread ? 'fill-current' : ''} />
+          </button>
+          <button
+            type="button"
+            title={t('Move to Trash (#)')}
+            onPointerDown={(e) => onStartDrag('trash', rowIndex, e)}
+            className={cx(
+              'flex items-center justify-center rounded-full transition-colors',
+              stripBtn,
+              dragTone === 'trash'
+                ? 'bg-danger text-white'
+                : 'text-muted hover:bg-danger/15 hover:text-danger',
+            )}
+          >
+            <Trash2 size={12} />
+          </button>
+        </div>
+      </div>
       <div
-        className={cx('group/avatar relative mt-0.5 shrink-0 self-start cursor-pointer', compact ? 'h-[28px] w-[28px]' : 'h-[34px] w-[34px]')}
-        onClick={(e) => (e.stopPropagation(), onCheck(th, e))}
+        className={cx('relative mt-0.5 shrink-0 self-start', compact ? 'h-[30px] w-[30px]' : 'h-[36px] w-[36px]')}
       >
         {checked ? (
-          <div className="flex h-full w-full items-center justify-center rounded-full bg-accent text-accent-fg"><Check size={compact ? 14 : 16} /></div>
+          <div
+            onClick={(e) => (e.stopPropagation(), onCheck(th, e))}
+            className="flex h-full w-full cursor-pointer items-center justify-center rounded-full bg-accent text-accent-fg"
+          >
+            <Check size={compact ? 14 : 16} />
+          </div>
         ) : (
-          <>
-            <Avatar addr={th.from} size={compact ? 28 : 34} className="transition-opacity group-hover/avatar:opacity-0" />
-            <div className="absolute inset-0 hidden items-center justify-center rounded-full border-2 border-muted/50 bg-surface text-muted group-hover/avatar:flex">
-              <Check size={compact ? 13 : 15} />
-            </div>
-          </>
+          <Avatar addr={th.from} size={compact ? 30 : 36} ringColor={th.account_color || 'var(--accent)'} showLogo={showLogo} />
         )}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          {showAccount && <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: th.account_color || 'var(--accent)' }} title={th.account_email} />}
           <span className={cx('truncate text-[13.5px]', th.unread ? 'font-semibold text-fg' : 'text-fg/85')}>{names}</span>
           {th.message_count > 1 && <span className="text-[11.5px] text-faint">{th.message_count}</span>}
           {th.has_draft && <span className="text-[11.5px] font-medium text-danger">{t('Draft')}</span>}
@@ -137,7 +214,7 @@ const ThreadRow = memo(function ThreadRow({
           {th.has_attachments && <Paperclip size={12.5} className="text-faint" />}
           {th.pinned && <Pin size={12.5} className="fill-current text-pin" />}
           {th.muted && <BellOff size={12.5} className="text-faint" />}
-          <span className={cx('shrink-0 text-[12px] tabular-nums group-hover:invisible', th.unread ? 'font-medium text-accent' : 'text-muted')}>{listDate(th.last_date)}</span>
+          <span className={cx('shrink-0 text-[12px] tabular-nums', th.unread ? 'font-medium text-accent' : 'text-muted')}>{listDate(th.last_date)}</span>
         </div>
         <div className={cx('truncate text-[13px]', th.unread ? 'font-medium text-fg' : 'text-fg/80')}>{th.subject}</div>
         {!compact && <div className="line-clamp-1 text-[12.5px] text-muted">{th.snippet || ' '}</div>}
@@ -150,12 +227,6 @@ const ThreadRow = memo(function ThreadRow({
             {th.labels.slice(0, 3).map((l) => <Chip key={l}>{l}</Chip>)}
           </div>
         )}
-      </div>
-      <div className="absolute right-2 top-1.5 hidden items-center gap-0.5 rounded-lg border border-line bg-surface px-0.5 shadow-sm group-hover:flex" onClick={(e) => e.stopPropagation()}>
-        <IconButton title={t('Done (E)')} onClick={() => void act('archive', [th.thread_id])}><Check size={15} /></IconButton>
-        <IconButton title={th.pinned ? t('Unpin') : t('Pin (S)')} onClick={() => void act(th.pinned ? 'unpin' : 'pin', [th.thread_id])}>{th.pinned ? <PinOff size={15} /> : <Pin size={15} />}</IconButton>
-        <IconButton title={t('Snooze (H)')} onClick={setSnooze}><Clock size={15} /></IconButton>
-        <IconButton title={t('Move to Trash (#)')} onClick={() => void act('trash', [th.thread_id])}><Trash2 size={15} /></IconButton>
       </div>
     </div>
   )
@@ -212,6 +283,10 @@ export default function ThreadList() {
   const parentRef = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState<Set<Category>>(new Set())
   const [menu, setMenu] = useState<{ x: number; y: number; t: ThreadSummary } | null>(null)
+  const [drag, setDrag] = useState<DragSweep | null>(null)
+  const dragRef = useRef<DragSweep | null>(null)
+  const pointerPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
+  const rowsRef = useRef<Row[]>([])
   const smart = mailbox.kind === 'smart' && settings?.smartInbox !== false
   const groupCats = useMemo(() => {
     const g = new Set<Category>()
@@ -223,6 +298,7 @@ export default function ThreadList() {
     () => buildRows(threads, smart, groupCats, expanded, smart && settings?.gatekeeper === 'on' ? counts?.newsenders || 0 : 0),
     [threads, smart, groupCats, expanded, settings?.gatekeeper, counts?.newsenders],
   )
+  rowsRef.current = rows
   const compact = settings?.density === 'compact'
   const virt = useVirtualizer({
     count: rows.length,
@@ -244,6 +320,97 @@ export default function ThreadList() {
     const idx = rows.findIndex((r) => r.kind === 'thread' && r.t.thread_id === selected)
     if (idx >= 0) virt.scrollToIndex(idx, { align: 'auto' })
   }, [selected])
+
+  // drag-to-apply quick actions across multiple rows (with edge auto-scroll)
+  useEffect(() => {
+    if (!drag) return
+    let raf = 0
+    const updateFromPoint = (x: number, y: number) => {
+      const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-index]')
+      if (!el) return
+      const idx = Number(el.dataset.index)
+      if (!Number.isNaN(idx) && dragRef.current && dragRef.current.currentIndex !== idx) {
+        const next = { ...dragRef.current, currentIndex: idx }
+        dragRef.current = next
+        setDrag(next)
+      }
+    }
+    const tick = () => {
+      const container = parentRef.current
+      if (container && dragRef.current) {
+        const rect = container.getBoundingClientRect()
+        const { x, y } = pointerPosRef.current
+        const edge = 48
+        let delta = 0
+        if (y < rect.top + edge) delta = -Math.ceil(((rect.top + edge - y) / edge) * 14)
+        else if (y > rect.bottom - edge) delta = Math.ceil(((y - (rect.bottom - edge)) / edge) * 14)
+        if (delta !== 0) {
+          container.scrollTop += delta
+          updateFromPoint(x, Math.max(rect.top + 4, Math.min(rect.bottom - 4, y)))
+        }
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    const onMove = (e: PointerEvent) => {
+      pointerPosRef.current = { x: e.clientX, y: e.clientY }
+      updateFromPoint(e.clientX, e.clientY)
+    }
+    const finish = (commit: boolean) => {
+      const cur = dragRef.current
+      dragRef.current = null
+      setDrag(null)
+      if (!commit || !cur) return
+      const lo = Math.min(cur.startIndex, cur.currentIndex)
+      const hi = Math.max(cur.startIndex, cur.currentIndex)
+      const ids: number[] = []
+      for (let i = lo; i <= hi; i++) {
+        const r = rowsRef.current[i]
+        if (r?.kind === 'thread') ids.push(r.t.thread_id)
+      }
+      if (ids.length) void act(cur.action, ids)
+    }
+    const onUp = () => finish(true)
+    const onCancel = () => finish(false)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') finish(false)
+    }
+    raf = requestAnimationFrame(tick)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('blur', onCancel)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('blur', onCancel)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [!!drag, act])
+
+  const startDrag = (action: DragAction, rowIndex: number, e: React.PointerEvent) => {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    e.preventDefault()
+    pointerPosRef.current = { x: e.clientX, y: e.clientY }
+    const next: DragSweep = { action, startIndex: rowIndex, currentIndex: rowIndex }
+    dragRef.current = next
+    setDrag(next)
+  }
+
+  const updateDragIndex = (rowIndex: number) => {
+    if (!dragRef.current || dragRef.current.currentIndex === rowIndex) return
+    const next = { ...dragRef.current, currentIndex: rowIndex }
+    dragRef.current = next
+    setDrag(next)
+  }
+
+  const dragRange = drag ? { lo: Math.min(drag.startIndex, drag.currentIndex), hi: Math.max(drag.startIndex, drag.currentIndex) } : null
+  const dragCount = dragRange
+    ? rows.slice(dragRange.lo, dragRange.hi + 1).filter((r) => r.kind === 'thread').length
+    : 0
 
   if (mailbox.kind === 'scheduled' || mailbox.kind === 'local-drafts') return <DraftList kind={mailbox.kind} />
 
@@ -307,13 +474,14 @@ export default function ThreadList() {
           <IconButton title={t('Clear selection')} onClick={clearChecks}><X size={15} /></IconButton>
         </div>
       )}
-      <div ref={parentRef} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={parentRef} className={cx('relative min-h-0 flex-1 overflow-y-auto', drag && 'select-none')}>
         {!loading && rows.length === 0 ? (
           <Empty icon={mailbox.kind === 'smart' ? <InboxZero /> : <NoResults />} title={mailbox.kind === 'smart' ? t('All done!') : mailbox.kind === 'search' ? t('Nothing found') : t('Nothing here')} hint={mailbox.kind === 'smart' ? t('Nothing left to deal with in your inbox.') : mailbox.kind === 'search' ? t('Try other words or operators, e.g. from:, newer_than:30d, in:anywhere.') : undefined} />
         ) : (
           <div style={{ height: virt.getTotalSize(), position: 'relative' }}>
             {virt.getVirtualItems().map((vi) => {
               const r = rows[vi.index]
+              const inDrag = drag && dragRange && vi.index >= dragRange.lo && vi.index <= dragRange.hi
               return (
                 <div key={vi.key} data-index={vi.index} ref={virt.measureElement} style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}>
                   {r.kind === 'header' && (
@@ -345,16 +513,21 @@ export default function ThreadList() {
                   {r.kind === 'thread' && (
                     <ThreadRow
                       t={r.t}
+                      rowIndex={vi.index}
                       nested={r.nested}
                       compact={compact}
                       selected={selected === r.t.thread_id}
                       checked={checked.includes(r.t.thread_id)}
+                      dragTone={inDrag ? drag.action : null}
+                      isDragging={!!drag}
                       onOpen={open}
                       onCheck={(t, e) => toggleCheck(t.thread_id, e.shiftKey)}
                       onMenu={(t, e) => {
                         e.preventDefault()
                         setMenu({ x: e.clientX, y: e.clientY, t })
                       }}
+                      onStartDrag={startDrag}
+                      onDragEnter={updateDragIndex}
                     />
                   )}
                 </div>
@@ -366,6 +539,23 @@ export default function ThreadList() {
           <div className="flex justify-center p-8 text-muted"><Spinner /></div>
         )}
       </div>
+      {drag && dragCount > 1 && (
+        <div
+          className={cx(
+            'pointer-events-none flex items-center justify-center gap-2 border-t px-3 py-1.5 text-[12.5px] font-medium',
+            drag.action === 'trash'
+              ? 'border-danger/30 bg-danger/15 text-danger'
+              : drag.action === 'archive'
+                ? 'border-success/30 bg-success/15 text-success'
+                : 'border-accent/30 bg-accent-soft text-accent',
+          )}
+        >
+          {drag.action === 'trash' ? <Trash2 size={14} /> : drag.action === 'archive' ? <Check size={14} /> : <Circle size={12} className={drag.action === 'unread' ? 'fill-current' : ''} />}
+          <span>
+            {drag.action === 'trash' ? t('Move to Trash') : drag.action === 'archive' ? t('Done') : drag.action === 'read' ? t('Mark as read') : t('Mark as unread')} ({dragCount})
+          </span>
+        </div>
+      )}
       <Menu items={menu ? menuItems(menu.t) : []} anchor={menu ? { x: menu.x, y: menu.y } : null} onClose={() => setMenu(null)} />
     </section>
   )

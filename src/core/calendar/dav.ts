@@ -12,6 +12,7 @@ import type { SourceRow } from './store'
 export const GOOGLE_CALDAV = 'https://apidata.googleusercontent.com/caldav/v2/'
 export const ICLOUD_CALDAV = 'https://caldav.icloud.com'
 export const FASTMAIL_CALDAV = 'https://caldav.fastmail.com/dav/calendars'
+export const MAILBOX_CALDAV = 'https://dav.mailbox.org'
 
 const TIMEOUT_MS = 60_000
 const MULTIGET_BATCH = 50

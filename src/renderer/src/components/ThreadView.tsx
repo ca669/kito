@@ -419,7 +419,7 @@ export default function ThreadView() {
                     <div className="truncate text-[13px] text-muted">{(d.text || d.html.replace(/<[^>]+>/g, ' ')).slice(0, 160)}</div>
                   </div>
                   {d.status === 'scheduled' && <Button size="sm" onClick={() => void api.cancelSend(d.id).catch((e) => toast({ level: 'error', message: errorText(e) }))}>{t('Cancel sending')}</Button>}
-                  <Button size="sm" onClick={() => s.compose({ mode: 'edit', draftId: d.id, threadId: thread.thread_id, inline: true })}>{t('Edit')}</Button>
+                  <Button size="sm" onClick={() => s.compose({ mode: 'edit', draftId: d.id, threadId: thread.thread_id, inline: !(settings?.composeInDialog ?? true) })}>{t('Edit')}</Button>
                   <IconButton title={t('Delete')} onClick={() => void api.deleteDraft(d.id)}><Trash2 size={15} /></IconButton>
                 </div>
               ))}

@@ -47,7 +47,11 @@ const dict: Dictionary = {
     'Remove account': 'Usuń konto',
     'Cancel': 'Anuluj',
     'Sender name': 'Nazwa nadawcy',
+    'Mailbox name': 'Nazwa skrzynki',
+    'Shown in the left sidebar (optional).': 'Wyświetlana w lewym menu (opcjonalnie).',
+    'e.g. Personal, Work': 'np. Prywatna, Praca',
     'Color': 'Kolor',
+    'Custom color (RGB)': 'Własny kolor (RGB)',
     'New password (leave empty to keep the current one)': 'Nowe hasło (puste = bez zmian)',
     'Sync history (days)': 'Synchronizuj wstecz (dni)',
     'Smart (people and priority senders)': 'Inteligentne (ludzie i priorytety)',
@@ -83,11 +87,15 @@ const dict: Dictionary = {
     'Default sending account': 'Domyślne konto nadawcy',
     'Last used': 'Ostatnio używane',
     'Undo send window: {n} s': 'Czas na cofnięcie wysłania: {n} s',
+    'Open compose and reply in a dialog': 'Otwieraj pisanie i odpowiedzi w oknie dialogowym',
+    'When off, replies and forwards open inline below the conversation.': 'Gdy wyłączone, odpowiedzi i przekazywanie otwierają się bezpośrednio pod wątkiem.',
 
     // inbox & gatekeeper
     'Automatically sorts mail into People, Notifications and Newsletters (based on headers, Gmail categories and your choices).':
       'Automatyczny podział na Ludzi, Powiadomienia i Newslettery (na podstawie nagłówków, kategorii Gmaila i Twoich decyzji).',
     'Turn on Smart Inbox': 'Włącz Smart Inbox',
+    'Show unified mailbox (All accounts)': 'Pokaż wspólną skrzynkę (Wszystkie konta)',
+    'When off, the sidebar shows only your individual mailboxes.': 'Gdy wyłączone, pasek boczny pokazuje tylko poszczególne skrzynki.',
     'Group notifications into one card': 'Grupuj powiadomienia w jedną kartę',
     'Group newsletters into one card': 'Grupuj newslettery w jedną kartę',
     'Mark as read when opened': 'Oznaczaj jako przeczytane po otwarciu',
@@ -101,6 +109,9 @@ const dict: Dictionary = {
     'Always': 'Zawsze',
     'Never (ask)': 'Nigdy (pytaj)',
     'Block tracking pixels': 'Blokuj piksele śledzące',
+    'Load sender logos': 'Pobieraj logo nadawców',
+    'Shows company logos for sender domains (cached locally, skips personal email providers).':
+      'Pokazuje logo firm na podstawie domeny nadawcy (zapisywane lokalnie, pomija prywatne domeny pocztowe).',
     'Removes the invisible images senders use to check whether you have read their message.':
       'Usuwa niewidoczne obrazki, którymi nadawcy sprawdzają, czy przeczytałeś wiadomość.',
     'Snooze & reminders': 'Odkładanie i przypomnienia',

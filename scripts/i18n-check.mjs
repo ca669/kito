@@ -16,18 +16,27 @@ const load = async (rel) => {
   await build({ entryPoints: [path.join(root, rel)], outfile: out, bundle: true, platform: 'node', format: 'cjs', logLevel: 'error' })
   return createRequire(import.meta.url)(out).default
 }
-const pl = await load('src/shared/locales/pl.ts')
-// the same English key translated differently in two fragments: the merge keeps only one of them
-const fragments = {}
-for (const f of fs.readdirSync(path.join(root, 'src/shared/locales/pl'))) fragments[f] = await load(`src/shared/locales/pl/${f}`)
-const conflicts = []
-const seen = new Map()
-for (const [file, d] of Object.entries(fragments)) {
-  for (const [k, v] of [...Object.entries(d.strings), ...Object.entries(d.plurals).map(([k, f]) => [k, f.join(' | ')])]) {
-    const prev = seen.get(k)
-    if (prev && prev.v !== v) conflicts.push(`${JSON.stringify(k)}: ${prev.file} ${JSON.stringify(prev.v)} ≠ ${file} ${JSON.stringify(v)}`)
-    else if (!prev) seen.set(k, { file, v })
+const locales = [
+  { code: 'pl', name: 'Polish' },
+  { code: 'de', name: 'German' },
+]
+const loaded = []
+for (const loc of locales) {
+  const dict = await load(`src/shared/locales/${loc.code}.ts`)
+  const fragments = {}
+  for (const f of fs.readdirSync(path.join(root, `src/shared/locales/${loc.code}`))) {
+    fragments[f] = await load(`src/shared/locales/${loc.code}/${f}`)
   }
+  const conflicts = []
+  const seen = new Map()
+  for (const [file, d] of Object.entries(fragments)) {
+    for (const [k, v] of [...Object.entries(d.strings), ...Object.entries(d.plurals).map(([k, f]) => [k, f.join(' | ')])]) {
+      const prev = seen.get(k)
+      if (prev && prev.v !== v) conflicts.push(`${JSON.stringify(k)}: ${prev.file} ${JSON.stringify(prev.v)} ≠ ${file} ${JSON.stringify(v)}`)
+      else if (!prev) seen.set(k, { file, v })
+    }
+  }
+  loaded.push({ ...loc, dict, conflicts })
 }
 fs.rmSync(tmp, { recursive: true, force: true })
 
@@ -73,22 +82,26 @@ for (const f of files) {
 
 // {name} placeholders only; {{field}} is template syntax shown to the user, not an i18n variable
 const vars = (s) => [...s.matchAll(/(?<!\{)\{(\w+)\}(?!\})/g)].map((m) => m[1]).sort().join(',')
-const missing = [...used].filter(([k]) => !(k in pl.strings) && /[a-z]{2}/.test(k))
-const missingPlural = [...usedPlural].filter(([k]) => !(k in pl.plurals))
-const badVars = Object.entries(pl.strings).filter(([k, v]) => vars(k) !== vars(v))
-const badPluralVars = Object.entries(pl.plurals).filter(([k, forms]) => forms.some((v) => vars(v).replace(/(^|,)n(,|$)/, '$1$2').replace(/^,|,$/g, '') !== vars(k).replace(/(^|,)n(,|$)/, '$1$2').replace(/^,|,$/g, '')))
-const unused = Object.keys(pl.strings).filter((k) => !used.has(k))
-
 const section = (title, list, fmt) => {
   console.log(`\n${title}: ${list.length}`)
   for (const x of list.slice(0, 400)) console.log('  ' + fmt(x))
 }
-console.log(`keys used: ${used.size} (+${usedPlural.size} plural) · Polish entries: ${Object.keys(pl.strings).length} (+${Object.keys(pl.plurals).length} plural)`)
-section('Missing Polish (t)', missing, ([k, at]) => `${at}  ${JSON.stringify(k)}`)
-section('Missing Polish (tp)', missingPlural, ([k, at]) => `${at}  ${JSON.stringify(k)}`)
-section('Placeholder mismatch', badVars, ([k, v]) => `${JSON.stringify(k)} → ${JSON.stringify(v)}`)
-section('Placeholder mismatch (plural)', badPluralVars, ([k, v]) => `${JSON.stringify(k)} → ${JSON.stringify(v)}`)
-section('Conflicting Polish translations', conflicts, (x) => x)
-section('Unused Polish entries', unused, (k) => JSON.stringify(k))
+
+let errors = 0
+for (const { name, dict, conflicts } of loaded) {
+  const missing = [...used].filter(([k]) => !(k in dict.strings) && /[a-z]{2}/.test(k))
+  const missingPlural = [...usedPlural].filter(([k]) => !(k in dict.plurals))
+  const badVars = Object.entries(dict.strings).filter(([k, v]) => vars(k) !== vars(v))
+  const badPluralVars = Object.entries(dict.plurals).filter(([k, forms]) => forms.some((v) => vars(v).replace(/(^|,)n(,|$)/, '$1$2').replace(/^,|,$/g, '') !== vars(k).replace(/(^|,)n(,|$)/, '$1$2').replace(/^,|,$/g, '')))
+  const unused = Object.keys(dict.strings).filter((k) => !used.has(k))
+  console.log(`keys used: ${used.size} (+${usedPlural.size} plural) · ${name} entries: ${Object.keys(dict.strings).length} (+${Object.keys(dict.plurals).length} plural)`)
+  section(`Missing ${name} (t)`, missing, ([k, at]) => `${at}  ${JSON.stringify(k)}`)
+  section(`Missing ${name} (tp)`, missingPlural, ([k, at]) => `${at}  ${JSON.stringify(k)}`)
+  section(`Placeholder mismatch (${name})`, badVars, ([k, v]) => `${JSON.stringify(k)} → ${JSON.stringify(v)}`)
+  section(`Placeholder mismatch plural (${name})`, badPluralVars, ([k, v]) => `${JSON.stringify(k)} → ${JSON.stringify(v)}`)
+  section(`Conflicting ${name} translations`, conflicts, (x) => x)
+  section(`Unused ${name} entries`, unused, (k) => JSON.stringify(k))
+  errors += missing.length + missingPlural.length + badVars.length + badPluralVars.length + conflicts.length
+}
 section('Polish text left in code (review: data/regex is fine)', leftovers, (x) => x)
-process.exitCode = missing.length + missingPlural.length + badVars.length + badPluralVars.length + conflicts.length ? 1 : 0
+process.exitCode = errors ? 1 : 0

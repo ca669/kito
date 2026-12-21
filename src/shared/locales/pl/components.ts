@@ -9,6 +9,7 @@ const dict: Dictionary = {
     'Link': 'Link',
     'Menu': 'Menu',
     'Smart Inbox': 'Smart Inbox',
+    'All accounts': 'Wszystkie konta',
     'Folder': 'Folder',
     // App / sidebar / navigation
     'Ask AI about your mail': 'Zapytaj AI o pocztę',

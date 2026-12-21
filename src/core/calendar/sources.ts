@@ -8,7 +8,7 @@ import { record } from '../history'
 import { getAccessToken } from '../oauth'
 import { calSourceSecretKey, deleteSecret, secretStoreName, setSecret } from '../secrets'
 import { normalizeFeedUrl, fetchFeed, importFeed, syncCalendars, upsertRemoteCalendars } from './calsync'
-import { clientFor, connectDav, dropClient, FASTMAIL_CALDAV, GOOGLE_CALDAV, ICLOUD_CALDAV, listRemoteCalendars } from './dav'
+import { clientFor, connectDav, dropClient, FASTMAIL_CALDAV, GOOGLE_CALDAV, ICLOUD_CALDAV, listRemoteCalendars, MAILBOX_CALDAV } from './dav'
 import { parseIcs } from './ical'
 import { type CalRow, DEFAULT_COLOR, ensureDefaultCalendar, getSource, notifyChanged, type SourceKind, type SourceRow } from './store'
 
@@ -68,6 +68,9 @@ export function caldavServerFor(url: string | undefined, username: string | unde
   if (lower === 'icloud' || lower.includes('icloud.com') || (!u && /^(icloud|me|mac)\.com$/.test(domain))) return { url: ICLOUD_CALDAV, label: 'iCloud' }
   if (lower === 'fastmail' || lower.includes('fastmail.com') || (!u && /^(fastmail\.(com|fm)|messagingengine\.com)$/.test(domain))) {
     return { url: lower.includes('fastmail.com') && lower.startsWith('http') ? u : FASTMAIL_CALDAV, label: 'Fastmail' }
+  }
+  if (lower === 'mailbox' || lower === 'mailbox.org' || lower.includes('mailbox.org') || (!u && domain === 'mailbox.org')) {
+    return { url: lower.includes('mailbox.org') && lower.startsWith('http') ? u : MAILBOX_CALDAV, label: 'mailbox.org' }
   }
   if (lower === 'google' || lower.includes('googleusercontent.com')) return { url: GOOGLE_CALDAV, label: 'Google' }
   if (!u) return null

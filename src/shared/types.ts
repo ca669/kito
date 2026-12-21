@@ -16,6 +16,7 @@ export interface Account {
   id: number
   email: string
   name: string
+  label: string
   provider: string
   auth: AuthKind
   username: string
@@ -39,6 +40,7 @@ export interface Account {
 export interface AccountInput {
   email: string
   name?: string
+  label?: string
   provider?: string
   auth?: AuthKind
   username?: string
@@ -360,15 +362,18 @@ export interface HistoryEntry {
 export interface AppSettings {
   theme: 'system' | 'light' | 'dark'
   density: 'comfortable' | 'compact'
-  /** UI language; 'auto' follows the system (Polish systems → Polish, others → English) */
-  language: 'auto' | 'pl' | 'en'
+  /** UI language; 'auto' follows the system */
+  language: 'auto' | 'en' | 'de' | 'pl'
   smartInbox: boolean
+  unifiedInbox: boolean
   groupNewsletters: boolean
   groupNotifications: boolean
   gatekeeper: 'off' | 'on'
   undoSendSeconds: number
+  composeInDialog: boolean
   markReadOnOpen: boolean
   loadRemoteImages: 'always' | 'contacts' | 'never'
+  loadSenderLogos: boolean
   blockTrackers: boolean
   notifications: boolean
   notificationSound: boolean

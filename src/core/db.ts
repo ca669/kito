@@ -223,6 +223,9 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS threads_aside ON threads(set_aside) WHERE set_aside = 1;
   CREATE INDEX IF NOT EXISTS messages_unread ON messages(folder_id, thread_id) WHERE seen = 0 AND hidden = 0;
   `,
+  /* 3 — optional mailbox display label per account */ `
+  ALTER TABLE accounts ADD COLUMN label TEXT NOT NULL DEFAULT '';
+  `,
 ]
 
 let _db: DatabaseSync | null = null

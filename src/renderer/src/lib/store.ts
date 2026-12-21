@@ -371,7 +371,8 @@ export const useStore = create<State>((set, get) => ({
   },
 
   compose(r) {
-    const inline = r.inline ?? (r.mode === 'reply' || r.mode === 'replyall' || r.mode === 'forward')
+    const inDialog = get().settings?.composeInDialog ?? true
+    const inline = r.inline ?? (!inDialog && (r.mode === 'reply' || r.mode === 'replyall' || r.mode === 'forward'))
     set({ composer: { ...r, inline, key: Date.now() } })
   },
 

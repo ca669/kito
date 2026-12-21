@@ -1227,15 +1227,17 @@ function EventEditor({ req, calendars, onClose, onSaved }: { req: EditorReq; cal
 
 // ---------- adding calendar sources ----------
 
-type Provider = 'icloud' | 'fastmail' | 'nextcloud'
+type Provider = 'icloud' | 'fastmail' | 'mailbox' | 'nextcloud'
 
 function AddSourceModal({ kind, onClose, onAdded }: { kind: AddKind; onClose: () => void; onAdded: () => void }) {
   const toast = useStore((s) => s.toast)
-  const google = useStore((s) => s.accounts).filter((a) => a.auth === 'oauth-google')
+  const accounts = useStore((s) => s.accounts)
+  const google = accounts.filter((a) => a.auth === 'oauth-google')
+  const mailboxAccount = accounts.find((a) => a.provider === 'mailbox' || a.email.toLowerCase().endsWith('@mailbox.org'))
   const [tab, setTab] = useState<AddKind>(kind === 'google' && !google.length ? 'caldav' : kind)
-  const [provider, setProvider] = useState<Provider>('icloud')
+  const [provider, setProvider] = useState<Provider>(mailboxAccount ? 'mailbox' : 'icloud')
   const [url, setUrl] = useState('')
-  const [username, setUsername] = useState('')
+  const [username, setUsername] = useState(mailboxAccount?.email || '')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [accountId, setAccountId] = useState(String(google[0]?.id ?? ''))
@@ -1294,10 +1296,14 @@ function AddSourceModal({ kind, onClose, onAdded }: { kind: AddKind; onClose: ()
               <Field label={t('Provider')}>
                 <Select
                   value={provider}
-                  onChange={setProvider}
+                  onChange={(v) => {
+                    setProvider(v)
+                    if (v === 'mailbox' && !username && mailboxAccount) setUsername(mailboxAccount.email)
+                  }}
                   options={[
                     { value: 'icloud', label: 'iCloud' },
                     { value: 'fastmail', label: 'Fastmail' },
+                    { value: 'mailbox', label: 'mailbox.org' },
                     { value: 'nextcloud', label: t('Nextcloud / other CalDAV server') },
                   ]}
                 />
@@ -1306,19 +1312,21 @@ function AddSourceModal({ kind, onClose, onAdded }: { kind: AddKind; onClose: ()
                 label={provider === 'nextcloud' ? t('Server address') : t('Server address (optional)')}
                 hint={provider === 'nextcloud' ? t('E.g. https://cloud.example.com/remote.php/dav') : t('Leave empty — the address is set automatically.')}
               >
-                <input className={inputCls} value={url} placeholder={provider === 'nextcloud' ? 'https://…/remote.php/dav' : provider === 'icloud' ? 'https://caldav.icloud.com' : 'https://caldav.fastmail.com'} onChange={(e) => setUrl(e.target.value)} />
+                <input className={inputCls} value={url} placeholder={provider === 'nextcloud' ? 'https://…/remote.php/dav' : provider === 'icloud' ? 'https://caldav.icloud.com' : provider === 'mailbox' ? 'https://dav.mailbox.org' : 'https://caldav.fastmail.com'} onChange={(e) => setUrl(e.target.value)} />
               </Field>
               <Field label={t('Username')}>
                 <input className={inputCls} value={username} placeholder={t('usually your email address')} onChange={(e) => setUsername(e.target.value)} />
               </Field>
               <Field
-                label={provider === 'nextcloud' ? t('Password') : t('App password')}
+                label={provider === 'nextcloud' || provider === 'mailbox' ? t('Password') : t('App password')}
                 hint={
                   provider === 'icloud'
                     ? t('Create an app-specific password at appleid.apple.com → Sign-In and Security.')
                     : provider === 'fastmail'
                       ? t('Create an app password in Fastmail → Settings → Privacy & Security.')
-                      : t('The password will be stored {where}, not in the database.', { where: useStore.getState().secretStore })
+                      : provider === 'mailbox'
+                        ? t('Use your mailbox.org password (or an app password if 2FA is enabled).')
+                        : t('The password will be stored {where}, not in the database.', { where: useStore.getState().secretStore })
                 }
               >
                 <input type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -1368,7 +1376,7 @@ function Onboarding({ onAdd }: { onAdd: (k: AddKind) => void }) {
           {t('Google accounts added with OAuth sign-in (Settings → Accounts) get their calendar automatically — events sync on their own. You can also connect another calendar:')}
         </p>
         <div className="mt-5 grid grid-cols-3 gap-3">
-          {card('caldav', <Cloud size={20} />, 'CalDAV', t('iCloud, Fastmail, Nextcloud — username and app password'))}
+          {card('caldav', <Cloud size={20} />, 'CalDAV', t('iCloud, Fastmail, mailbox.org, Nextcloud — username and password'))}
           {card('ics', <Rss size={20} />, t('ICS subscription'), t('An .ics or webcal:// link (read-only)'))}
           {card('local', <HardDrive size={20} />, t('Local'), t('A calendar only on this computer'))}
         </div>

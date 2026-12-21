@@ -15,6 +15,7 @@ export function langFromAcceptLanguage(header: string | string[] | undefined | n
     .sort((a, b) => b.q - a.q || a.i - b.i)
   for (const p of prefs) {
     if (detectLang(p.tag) === 'pl') return 'pl'
+    if (detectLang(p.tag) === 'de') return 'de'
     if (/^en\b/.test(p.tag)) return 'en'
   }
   return 'en'

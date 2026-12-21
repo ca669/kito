@@ -7,14 +7,16 @@
 //
 // Never call t() at module scope in engine/main/CLI code: the language is set at startup,
 // after modules are loaded. (The renderer loads the UI after choosing the language.)
+import de from './locales/de'
 import pl from './locales/pl'
 
-export type Lang = 'en' | 'pl'
+export type Lang = 'en' | 'de' | 'pl'
 export type LangSetting = 'auto' | Lang
 
 export const LANGUAGES: { value: LangSetting; label: string }[] = [
   { value: 'auto', label: 'Auto' },
   { value: 'en', label: 'English' },
+  { value: 'de', label: 'Deutsch' },
   { value: 'pl', label: 'Polski' },
 ]
 
@@ -27,17 +29,19 @@ export interface Dictionary {
 let lang: Lang = 'en'
 let systemLocale = 'en-US'
 
-/** System locale such as "pl-PL" or "en-GB" → UI language (Polish only for Polish systems). */
+/** System locale such as "de-DE", "pl-PL" or "en-GB" → UI language. */
 export function detectLang(locale: string | undefined | null): Lang {
-  return /^pl\b/i.test(locale || '') ? 'pl' : 'en'
+  if (/^pl\b/i.test(locale || '')) return 'pl'
+  if (/^de\b/i.test(locale || '')) return 'de'
+  return 'en'
 }
 
 /** Pick the UI language from the setting, the OCTO_LANG override and the system locale. */
 export function initLang(setting: LangSetting | undefined, locale: string | undefined | null): Lang {
   if (locale) systemLocale = locale
   const env = typeof process !== 'undefined' ? process.env?.OCTO_LANG : undefined
-  const forced = env === 'en' || env === 'pl' ? env : null
-  lang = forced ?? (setting === 'en' || setting === 'pl' ? setting : detectLang(locale))
+  const forced = env === 'en' || env === 'de' || env === 'pl' ? env : null
+  lang = forced ?? (setting === 'en' || setting === 'de' || setting === 'pl' ? setting : detectLang(locale))
   return lang
 }
 
@@ -49,9 +53,10 @@ export function getLang(): Lang {
   return lang
 }
 
-/** Locale for dates and numbers: Polish UI → pl-PL; English UI → the system's English variant or en-GB. */
+/** Locale for dates and numbers: Polish UI → pl-PL; German UI → de-DE; English UI → system English variant or en-GB. */
 export function dateLocale(): string {
   if (lang === 'pl') return 'pl-PL'
+  if (lang === 'de') return /^de\b/i.test(systemLocale) ? systemLocale : 'de-DE'
   return /^en\b/i.test(systemLocale) ? systemLocale : 'en-GB'
 }
 
@@ -61,7 +66,7 @@ function fill(s: string, vars?: Record<string, string | number>): string {
 }
 
 export function t(en: string, vars?: Record<string, string | number>): string {
-  const dict = lang === 'pl' ? (pl as Dictionary) : null
+  const dict = lang === 'pl' ? (pl as Dictionary) : lang === 'de' ? (de as Dictionary) : null
   return fill(dict?.strings[en] ?? en, vars)
 }
 
@@ -77,6 +82,10 @@ export function tp(n: number, one: string, other: string, vars?: Record<string, 
   if (lang === 'pl') {
     const forms = (pl as Dictionary).plurals[one]
     if (forms) return fill(forms[plIndex(Math.abs(n))], all)
+  }
+  if (lang === 'de') {
+    const forms = (de as Dictionary).plurals[one]
+    if (forms) return fill(forms[Math.abs(n) === 1 ? 0 : 1], all)
   }
   return fill(Math.abs(n) === 1 ? one : other, all)
 }

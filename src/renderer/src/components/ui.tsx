@@ -48,15 +48,70 @@ export function Spinner({ className }: { className?: string }) {
   return <Loader2 className={cx('animate-spin', className)} size={16} />
 }
 
-export function Avatar({ addr, size = 34, className }: { addr: Address | null | undefined; size?: number; className?: string }) {
+const failedLogoDomains = new Set<string>()
+const loadedLogoDomains = new Set<string>()
+
+function logoDomain(email?: string): string | null {
+  if (!email || !email.includes('@')) return null
+  const d = email.split('@').pop()?.trim().toLowerCase() || ''
+  return d.includes('.') ? d : null
+}
+
+export function Avatar({
+  addr, size = 34, className, ringColor, showLogo = true,
+}: {
+  addr: Address | null | undefined; size?: number; className?: string; ringColor?: string | null; showLogo?: boolean
+}) {
   const key = addr?.email || '?'
-  return (
+  const domain = showLogo ? logoDomain(addr?.email) : null
+  const [status, setStatus] = useState<'idle' | 'loaded' | 'failed'>(() => {
+    if (!domain || failedLogoDomains.has(domain)) return 'failed'
+    if (loadedLogoDomains.has(domain)) return 'loaded'
+    return 'idle'
+  })
+
+  useEffect(() => {
+    if (!domain || failedLogoDomains.has(domain)) setStatus('failed')
+    else if (loadedLogoDomains.has(domain)) setStatus('loaded')
+    else setStatus('idle')
+  }, [domain])
+
+  const innerSize = ringColor ? Math.max(20, size - 6) : size
+  const inner = (
     <div
-      className={cx('flex shrink-0 items-center justify-center rounded-full font-semibold text-white', className)}
-      style={{ width: size, height: size, background: colorFor(key), fontSize: size * 0.38 }}
+      className={cx('relative flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white', !ringColor && className)}
+      style={{ width: innerSize, height: innerSize, background: status === 'loaded' ? '#ffffff' : colorFor(key), fontSize: innerSize * 0.38 }}
       title={addr ? `${displayName(addr)} <${addr.email}>` : ''}
     >
-      {initials(addr)}
+      {status !== 'loaded' && initials(addr)}
+      {domain && status !== 'failed' && (
+        <img
+          src={`octo-avatar://logo/${encodeURIComponent(addr!.email)}`}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onLoad={() => {
+            loadedLogoDomains.add(domain)
+            setStatus('loaded')
+          }}
+          onError={() => {
+            failedLogoDomains.add(domain)
+            setStatus('failed')
+          }}
+          className={cx('absolute inset-0 h-full w-full object-contain p-[2px] transition-opacity', status === 'loaded' ? 'opacity-100' : 'opacity-0')}
+        />
+      )}
+    </div>
+  )
+
+  if (!ringColor) return inner
+  return (
+    <div
+      className={cx('flex shrink-0 items-center justify-center rounded-full', className)}
+      style={{ width: size, height: size, border: `2px solid ${ringColor}` }}
+      title={addr ? `${displayName(addr)} <${addr.email}>` : ''}
+    >
+      {inner}
     </div>
   )
 }
@@ -109,24 +164,40 @@ export interface MenuItem {
 }
 
 /** Dropdown/context menu anchored to a point or element. */
-export function Menu({ items, anchor, onClose }: { items: MenuItem[]; anchor: { x: number; y: number } | null; onClose: () => void }) {
+export function Menu({ items, anchor, onClose }: { items: MenuItem[]; anchor: { x: number; y: number; placement?: 'down' | 'up' } | null; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState(anchor)
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
   useLayoutEffect(() => {
-    if (!anchor || !ref.current) return
+    if (!anchor || !ref.current) {
+      setPos(null)
+      return
+    }
     const r = ref.current.getBoundingClientRect()
-    setPos({ x: Math.max(8, Math.min(anchor.x, window.innerWidth - r.width - 8)), y: Math.max(8, Math.min(anchor.y, window.innerHeight - r.height - 8)) })
-  }, [anchor])
+    const rawY = anchor.placement === 'up' ? anchor.y - r.height - 6 : anchor.y
+    setPos({
+      x: Math.max(8, Math.min(anchor.x, window.innerWidth - r.width - 8)),
+      y: Math.max(8, Math.min(rawY, window.innerHeight - r.height - 8)),
+    })
+  }, [anchor, items.length])
   useEffect(() => {
     if (!anchor) return
+    const onDown = (e: MouseEvent) => {
+      if (ref.current?.contains(e.target as Node)) return
+      onClose()
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      e.stopPropagation()
+      onClose()
+    }
     const close = () => onClose()
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('mousedown', close)
-    window.addEventListener('keydown', key)
+    window.addEventListener('mousedown', onDown, true)
+    window.addEventListener('keydown', key, true)
     window.addEventListener('blur', close)
     return () => {
-      window.removeEventListener('mousedown', close)
-      window.removeEventListener('keydown', key)
+      window.removeEventListener('mousedown', onDown, true)
+      window.removeEventListener('keydown', key, true)
       window.removeEventListener('blur', close)
     }
   }, [anchor, onClose])

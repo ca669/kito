@@ -138,6 +138,8 @@ const dict: Dictionary = {
       'Utwórz hasło dla aplikacji na appleid.apple.com → Logowanie i bezpieczeństwo.',
     'Create an app password in Fastmail → Settings → Privacy & Security.':
       'Utwórz hasło aplikacji w Fastmail → Ustawienia → Prywatność i bezpieczeństwo.',
+    'Use your mailbox.org password (or an app password if 2FA is enabled).':
+      'Użyj hasła mailbox.org (lub hasła aplikacji, jeśli masz włączone 2FA).',
     'The password will be stored {where}, not in the database.': 'Hasło będzie przechowywane {where}, nie w bazie danych.',
     'Subscription URL': 'Adres subskrypcji',
     'An .ics or webcal:// link — e.g. holidays, a class timetable, a team calendar. Subscriptions are read-only.':
@@ -154,7 +156,7 @@ const dict: Dictionary = {
     'You don’t have any calendars yet': 'Nie masz jeszcze kalendarzy',
     'Google accounts added with OAuth sign-in (Settings → Accounts) get their calendar automatically — events sync on their own. You can also connect another calendar:':
       'Konta Google dodane przez logowanie OAuth (Ustawienia → Konta) dostają kalendarz automatycznie — wydarzenia zsynchronizują się same. Możesz też podłączyć inny kalendarz:',
-    'iCloud, Fastmail, Nextcloud — username and app password': 'iCloud, Fastmail, Nextcloud — login i hasło dla aplikacji',
+    'iCloud, Fastmail, mailbox.org, Nextcloud — username and password': 'iCloud, Fastmail, mailbox.org, Nextcloud — login i hasło',
     'An .ics or webcal:// link (read-only)': 'Link .ics lub webcal:// (tylko do odczytu)',
     'A calendar only on this computer': 'Kalendarz tylko na tym komputerze',
     'Connect Google Calendar ({emails})': 'Połącz kalendarz Google ({emails})',

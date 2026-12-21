@@ -6,6 +6,7 @@ import {
 import os from 'node:os'
 import { getLang, initLang, t, tp, type Lang, type LangSetting } from '../shared/i18n'
 import type { CoreEvent } from '../shared/types'
+import { resolveSenderLogo } from '../core/avatars'
 import { log } from '../core/events'
 import { startOAuth, type OAuthClient, type OAuthProvider } from '../core/oauth'
 import { dataDir } from '../core/paths'
@@ -66,7 +67,10 @@ function trayIcon(unread: boolean): Electron.NativeImage {
   return process.platform === 'darwin' ? img.resize({ width: 18, height: 18 }) : img
 }
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'octo-cid', privileges: { standard: true, secure: true, supportFetchAPI: true, bypassCSP: false } }])
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'octo-cid', privileges: { standard: true, secure: true, supportFetchAPI: true, bypassCSP: false } },
+  { scheme: 'octo-avatar', privileges: { standard: true, secure: true, supportFetchAPI: true, bypassCSP: false } },
+])
 
 const demoTitle = () => t('Octopus Mail — DEMO (test profile)')
 
@@ -392,6 +396,20 @@ function registerCidProtocol(): void {
       return await backend.cid(Number(u.hostname), decodeURIComponent(u.pathname.slice(1)))
     } catch {
       return new Response('error', { status: 502 })
+    }
+  })
+  protocol.handle('octo-avatar', async (req) => {
+    try {
+      if (backend.settings().loadSenderLogos === false) return new Response(null, { status: 404 })
+      const u = new URL(req.url)
+      const email = decodeURIComponent(u.pathname.replace(/^\/+/, '') || u.hostname)
+      const logo = await resolveSenderLogo(email)
+      if (!logo) return new Response(null, { status: 404 })
+      return new Response(new Uint8Array(logo.data), {
+        headers: { 'Content-Type': logo.contentType, 'Cache-Control': 'public, max-age=86400' },
+      })
+    } catch {
+      return new Response(null, { status: 404 })
     }
   })
 }

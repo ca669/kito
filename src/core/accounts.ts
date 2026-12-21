@@ -15,6 +15,7 @@ export function rowToAccount(r: Row): Account {
     id: r.id,
     email: r.email,
     name: r.name,
+    label: r.label || '',
     provider: r.provider,
     auth: r.auth,
     username: r.username,
@@ -201,6 +202,7 @@ export async function addAccount(
   const id = insert('accounts', {
     email,
     name: input.name || email.split('@')[0],
+    label: input.label || '',
     provider: input.provider || cfg?.provider || 'imap',
     auth,
     username,
@@ -225,7 +227,7 @@ export function updateAccount(
 ): Account {
   const { password, id: _ignore, ...rest } = patch as Record<string, unknown> & { password?: string }
   const allowed = [
-    'name', 'color', 'sort', 'enabled', 'agent_access', 'sync_days', 'notify', 'username',
+    'name', 'label', 'color', 'sort', 'enabled', 'agent_access', 'sync_days', 'notify', 'username',
     'imap_host', 'imap_port', 'imap_secure', 'smtp_host', 'smtp_port', 'smtp_secure',
   ]
   const clean: Record<string, unknown> = {}

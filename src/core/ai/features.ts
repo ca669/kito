@@ -31,13 +31,17 @@ function languageRule(): string {
 
 /** Language of text only the user reads (summaries, answers): the UI language. */
 function uiLanguageRule(): string {
-  return getLang() === 'pl' ? 'Write in Polish.' : 'Write in English.'
+  const l = getLang()
+  if (l === 'pl') return 'Write in Polish.'
+  if (l === 'de') return 'Write in German.'
+  return 'Write in English.'
 }
 
-/** "polski" / "pl" / "Polish" → "Polish" (the renderer and the CLI may pass any of these). */
+/** "polski" / "pl" / "Polish" / "de" / "Deutsch" → English language name. */
 function languageName(target: string): string {
   const k = target.trim().toLowerCase()
   if (['polski', 'pl', 'polish'].includes(k)) return 'Polish'
+  if (['deutsch', 'de', 'german'].includes(k)) return 'German'
   if (['angielski', 'en', 'english'].includes(k)) return 'English'
   return target.trim()
 }
@@ -170,7 +174,8 @@ export async function rewrite(text: string, mode: RewriteMode, custom?: string, 
 }
 
 export async function translateMessage(messageId: number, targetLanguage?: string, onDelta?: (t: string) => void): Promise<AiResult> {
-  const target = languageName(targetLanguage || (getLang() === 'pl' ? 'Polish' : 'English'))
+  const l = getLang()
+  const target = languageName(targetLanguage || (l === 'pl' ? 'Polish' : l === 'de' ? 'German' : 'English'))
   await ensureBodies([messageId])
   const m = get('SELECT * FROM messages WHERE id = ?', messageId)
   if (!m) throw new Error(t('Message does not exist'))
