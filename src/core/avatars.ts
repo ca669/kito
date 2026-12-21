@@ -112,7 +112,7 @@ async function fetchImage(url: string): Promise<LogoResult | null> {
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: { 'User-Agent': 'OctopusMail/1.0' },
+      headers: { 'User-Agent': 'Kito/1.0' },
     })
     if (!res.ok) return null
     const ct = (res.headers.get('content-type') || '').split(';')[0].trim()

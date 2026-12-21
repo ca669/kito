@@ -255,8 +255,8 @@ export default {
     triage: 'Sortieren',
     send: 'Senden',
     'no access': 'kein Zugriff',
-    'Account {email} has agent access level “{current}”, but this operation needs “{needed}”. Change it in Octopus Mail → Settings → AI agents & CLI.':
-      'Konto {email} hat die Agenten-Zugriffsstufe „{current}“, aber dieser Vorgang erfordert „{needed}“. Ändere dies unter Octopus Mail → Einstellungen → KI-Agenten & CLI.',
+    'Account {email} has agent access level “{current}”, but this operation needs “{needed}”. Change it in Kito → Settings → AI agents & CLI.':
+      'Konto {email} hat die Agenten-Zugriffsstufe „{current}“, aber dieser Vorgang erfordert „{needed}“. Ändere dies unter Kito → Einstellungen → KI-Agenten & CLI.',
     'Accounts can only be added in the app.': 'Konten können nur in der App hinzugefügt werden.',
     'OAuth sign-in only in the app.': 'OAuth-Anmeldung nur in der App.',
     'Account settings can only be changed in the app.': 'Kontoeinstellungen können nur in der App geändert werden.',

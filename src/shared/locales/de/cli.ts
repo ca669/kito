@@ -5,8 +5,8 @@ export default {
   strings: {
     'newsl.': 'Newsl.',
     // ── help (octo help) ──
-    'octo {version} — Octopus Mail from the command line (local times with UTC offset)':
-      'octo {version} — Octopus Mail auf der Kommandozeile (Ortszeiten mit UTC-Versatz)',
+    'octo {version} — Kito from the command line (local times with UTC offset)':
+      'octo {version} — Kito auf der Kommandozeile (Ortszeiten mit UTC-Versatz)',
     [`Reading:
   octo accounts                              accounts, agent access levels
   octo folders [account]                     folders with counts
@@ -178,10 +178,10 @@ Global: --json (maschinenlesbare Daten), --no-sync (keine neuen E-Mails vorher a
     file: 'Datei',
     'Status: draft (the ID will not change)': 'Status: Entwurf (die ID ändert sich nicht)',
     'Attachments: {list}': 'Anhänge: {list}',
-    'Send: octo send {id}  ·  Open: octopus-mail://draft/{id}': 'Senden: octo send {id}  ·  Öffnen: octopus-mail://draft/{id}',
+    'Send: octo send {id}  ·  Open: kito-mail://draft/{id}': 'Senden: octo send {id}  ·  Öffnen: kito-mail://draft/{id}',
     'Give a draft ID': 'Gib eine Entwurfs-ID an',
-    'Warning: the app is not running — the message will go out only when you start Octopus Mail or `octo daemon`.':
-      'Warnung: Die App läuft nicht — die Nachricht wird erst gesendet, wenn du Octopus Mail oder `octo daemon` startest.',
+    'Warning: the app is not running — the message will go out only when you start Kito or `octo daemon`.':
+      'Warnung: Die App läuft nicht — die Nachricht wird erst gesendet, wenn du Kito oder `octo daemon` startest.',
     'Scheduled: {subject}\nSend at: {time}\nCancel: octo unschedule {id}': 'Geplant: {subject}\nVersand: {time}\nAbbrechen: octo unschedule {id}',
     'Sent: {subject} ({time})': 'Gesendet: {subject} ({time})',
     'Not sent (status: {status}): {error}': 'Nicht gesendet (Status: {status}): {error}',
@@ -224,7 +224,7 @@ Global: --json (maschinenlesbare Daten), --no-sync (keine neuen E-Mails vorher a
     'Syncing {email}…': 'Synchronisiere {email}…',
     'Done.': 'Fertig.',
     'Sync is already running (the app or another daemon).': 'Synchronisierung läuft bereits (die App oder ein anderer Daemon).',
-    'Octopus Mail daemon is running (Ctrl+C to stop).': 'Octopus Mail Daemon läuft (Strg+C zum Beenden).',
+    'Kito daemon is running (Ctrl+C to stop).': 'Kito Daemon läuft (Strg+C zum Beenden).',
     WHEN: 'WANN',
     WHO: 'WER',
     ACTION: 'AKTION',
@@ -235,13 +235,13 @@ Global: --json (maschinenlesbare Daten), --no-sync (keine neuen E-Mails vorher a
     // ── home server (octo serve / octo server) ──
     'A sync engine is already running on this computer (the app or a daemon). Close it before starting the server.':
       'Auf diesem Computer läuft bereits eine Sync-Engine (die App oder ein Daemon). Beende sie, bevor du den Server startest.',
-    [`Octopus Mail — home server is running.
+    [`Kito — home server is running.
 
 Address:  {addresses}
 Pairing code (valid for 15 min): {code}
 
 In the app: Settings → Home server → enter the address and code. In a browser or on a phone, open the address.
-New code: octo server pair · Device list: octo server devices · Ctrl+C to stop.`]: `Octopus Mail — Heimserver läuft.
+New code: octo server pair · Device list: octo server devices · Ctrl+C to stop.`]: `Kito — Heimserver läuft.
 
 Adresse:  {addresses}
 Kopplungscode (15 Min. gültig): {code}

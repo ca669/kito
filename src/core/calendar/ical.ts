@@ -10,7 +10,7 @@ export type IcalComponent = ICAL.Component
 type IcalTime = ICAL.Time
 type IcalProperty = ICAL.Property
 
-export const PRODID = '-//Octopus Mail//Kalendarz 1.0//PL'
+export const PRODID = '-//Kito//Kalendarz 1.0//PL'
 const DAY = 86400_000
 
 export interface Attendee extends Address {

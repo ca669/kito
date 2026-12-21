@@ -12,7 +12,7 @@ import { startOAuth, type OAuthClient, type OAuthProvider } from '../core/oauth'
 import { dataDir } from '../core/paths'
 import { type Backend, LocalBackend, loadRemoteConfig, RemoteBackend, remoteConfigPath } from './backend'
 
-const PROTOCOL = 'octopus-mail'
+const PROTOCOL = 'kito-mail'
 let win: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
@@ -27,7 +27,7 @@ if (isolatedProfile) app.setPath('userData', path.join(process.env.OCTO_HOME!, '
 const remoteConfig = loadRemoteConfig()
 const backend: Backend = remoteConfig ? new RemoteBackend(remoteConfig) : new LocalBackend()
 
-// one instance only; a second launch (e.g. an octopus-mail:// link) is forwarded to the first
+// one instance only; a second launch (e.g. an kito-mail:// link) is forwarded to the first
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
@@ -38,16 +38,16 @@ if (!app.requestSingleInstanceLock()) {
   })
 }
 
-if (process.platform === 'win32') app.setAppUserModelId('pl.madoctopus.octopusmail')
+if (process.platform === 'win32') app.setAppUserModelId('dev.kito.mail')
 if (isolatedProfile) {
-  // never take over octopus-mail:// links from the installed app
+  // never take over kito-mail:// links from the installed app
 } else if (process.defaultApp) {
   if (process.argv.length >= 2) app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])])
 } else {
   app.setAsDefaultProtocolClient(PROTOCOL)
 }
 
-// macOS delivers octopus-mail:// links via open-url (including before app.whenReady)
+// macOS delivers kito-mail:// links via open-url (including before app.whenReady)
 app.on('open-url', (e, url) => {
   e.preventDefault()
   if (win && !win.isDestroyed()) {
@@ -72,7 +72,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'octo-avatar', privileges: { standard: true, secure: true, supportFetchAPI: true, bypassCSP: false } },
 ])
 
-const demoTitle = () => t('Octopus Mail — DEMO (test profile)')
+const demoTitle = () => t('Kito — DEMO (test profile)')
 
 function iconPath(filename = 'icon.png'): string {
   const candidates = [
@@ -91,7 +91,7 @@ function createWindow(show = true): void {
     minWidth: 960,
     minHeight: 600,
     show: false,
-    title: 'Octopus Mail',
+    title: 'Kito',
     icon: icon || undefined,
     backgroundColor: '#f7f7f9',
     autoHideMenuBar: true,
@@ -225,7 +225,7 @@ function forwardEvent(ev: CoreEvent): void {
     return
   }
   if (ev.type === 'new-mail') void onNewMail(ev)
-  if (ev.type === 'server-connection') tray?.setToolTip(ev.online ? t('Octopus Mail — home server connected') : t('Octopus Mail — no connection to the home server'))
+  if (ev.type === 'server-connection') tray?.setToolTip(ev.online ? t('Kito — home server connected') : t('Kito — no connection to the home server'))
   if (ev.type === 'reminder') notify(t('⏰ Reminder'), ev.subject || t('(no subject)'), () => send('deep-link', { kind: 'thread', id: ev.threadId }))
   if (ev.type === 'toast' && ev.message.startsWith('📅') && (!win || !win.isVisible() || !win.isFocused())) notify(t('Calendar'), ev.message)
   send('core-event', ev)
@@ -236,7 +236,7 @@ async function updateBadge(): Promise<void> {
     const n = await backend.unreadCount()
     const icon = trayIcon(n > 0)
     if (!icon.isEmpty()) tray?.setImage(icon)
-    tray?.setToolTip(n ? t('Octopus Mail — {n} unread', { n }) : 'Octopus Mail')
+    tray?.setToolTip(n ? t('Kito — {n} unread', { n }) : 'Kito')
     send('badge-request', n)
   } catch {
     /* db busy */
@@ -344,10 +344,10 @@ function registerIpc(): void {
   ipcMain.handle('show-item', (_e, p: string) => shell.showItemInFolder(p))
   ipcMain.handle('data-dir', () => dataDir())
   ipcMain.handle('cli-path', () => {
-    // installed: the octo wrapper next to the executable runs the CLI with Electron's own Node; dev: plain node + bundle
-    const wrapper = process.platform === 'win32' ? 'octo.cmd' : 'octo'
+    // installed: the kito wrapper next to the executable runs the CLI with Electron's own Node; dev: plain node + bundle
+    const wrapper = process.platform === 'win32' ? 'kito.cmd' : 'kito'
     if (app.isPackaged) return { script: path.join(path.dirname(process.execPath), wrapper), node: '', packaged: true }
-    return { script: path.join(app.getAppPath(), 'out', 'cli', 'octo.js'), node: 'node', packaged: false }
+    return { script: path.join(app.getAppPath(), 'out', 'cli', 'kito.js'), node: 'node', packaged: false }
   })
   ipcMain.handle('set-badge', (_e, dataUrl: string | null, count: number) => {
     if (!win) return
@@ -374,7 +374,7 @@ function setLaunchAtLogin(on: boolean): void {
     return
   }
   const dir = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'autostart')
-  const file = path.join(dir, 'octopus-mail.desktop')
+  const file = path.join(dir, 'kito.desktop')
   if (!on) {
     fs.rmSync(file, { force: true })
     return
@@ -384,7 +384,7 @@ function setLaunchAtLogin(on: boolean): void {
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(
     file,
-    ['[Desktop Entry]', 'Type=Application', 'Name=Octopus Mail', `Exec="${exe}" --hidden`, 'Icon=octopus-mail', 'X-GNOME-Autostart-enabled=true', ''].join('\n'),
+    ['[Desktop Entry]', 'Type=Application', 'Name=Kito', `Exec="${exe}" --hidden`, 'Icon=kito', 'X-GNOME-Autostart-enabled=true', ''].join('\n'),
   )
 }
 
@@ -416,7 +416,7 @@ function registerCidProtocol(): void {
 
 function createTray(): void {
   tray = new Tray(trayIcon(false))
-  tray.setToolTip('Octopus Mail')
+  tray.setToolTip('Kito')
   buildTrayMenu()
   if (process.platform !== 'darwin') tray.on('click', showWindow)
 }
@@ -440,7 +440,7 @@ function setAppMenu(): void {
 function buildTrayMenu(): void {
   tray?.setContextMenu(
     Menu.buildFromTemplate([
-      { label: t('Open Octopus Mail'), click: showWindow },
+      { label: t('Open Kito'), click: showWindow },
       { label: t('New message'), click: () => (showWindow(), send('command', 'compose')) },
       { label: t('Sync now'), click: () => void backend.call('syncNow', []).catch(() => undefined) },
       { type: 'separator' },

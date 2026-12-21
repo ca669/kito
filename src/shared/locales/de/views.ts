@@ -66,7 +66,7 @@ export default {
     'Added {email} — first sync in progress': '{email} hinzugefügt — erste Synchronisierung läuft',
     'Finish signing in in your browser…': 'Schließe die Anmeldung im Browser ab…',
     'Added {email}': '{email} hinzugefügt',
-    'Welcome to Octopus Mail': 'Willkommen bei Octopus Mail',
+    'Welcome to Kito': 'Willkommen bei Kito',
     'Free email with Smart Inbox, AI and a calendar. Everything stays on this computer, and passwords are kept {secretStore}.':
       'Kostenlose E-Mail mit Smart Inbox, KI und Kalender. Alles bleibt auf diesem Computer, und Passwörter werden {secretStore} gespeichert.',
     'Email address': 'E-Mail-Adresse',

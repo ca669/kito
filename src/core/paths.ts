@@ -16,8 +16,9 @@ function platformConfigDir(): string {
 
 /** Root data directory shared by the desktop app, the CLI and the MCP server. */
 export function dataDir(): string {
-  if (process.env.OCTO_HOME) return ensure(process.env.OCTO_HOME)
-  return ensure(path.join(platformConfigDir(), 'Octopus Mail'))
+  const custom = process.env.KITO_HOME || process.env.OCTO_HOME
+  if (custom) return ensure(custom)
+  return ensure(path.join(platformConfigDir(), 'Kito'))
 }
 
 export const dbPath = (): string => path.join(dataDir(), 'octopus.db')

@@ -42,8 +42,8 @@ export default {
     'Saved': 'Gespeichert',
     'Save': 'Speichern',
     'Account {email}': 'Konto {email}',
-    'Remove the account {email} from Octopus Mail? Your mail on the server stays untouched.':
-      'Konto {email} aus Octopus Mail entfernen? Deine E-Mails auf dem Server bleiben unberührt.',
+    'Remove the account {email} from Kito? Your mail on the server stays untouched.':
+      'Konto {email} aus Kito entfernen? Deine E-Mails auf dem Server bleiben unberührt.',
     'Remove account': 'Konto entfernen',
     'Cancel': 'Abbrechen',
     'Sender name': 'Absendername',
@@ -264,8 +264,8 @@ export default {
     'Found the server “{host}” (version {version})': 'Server „{host}“ gefunden (Version {version})',
     'After connecting, the app restarts and uses the accounts on the home server. Accounts added on this computer stay here, but are not used until you disconnect the server. Continue?':
       'Nach dem Verbinden startet die App neu und nutzt die Konten auf dem Heimserver. Konten auf diesem Computer bleiben erhalten, werden aber erst wieder verwendet, wenn du den Server trennst. Fortfahren?',
-    'An always-on computer (Raspberry Pi, NAS, old laptop) running Octopus Mail. It sends scheduled messages and brings back snoozed messages and reminders even when your computers are off, and all your computers and your phone’s browser see the same accounts.':
-      'Ein dauerhaft laufender Rechner (Raspberry Pi, NAS, alter Laptop) mit Octopus Mail. Er sendet geplante Nachrichten und holt zurückgestellte Nachrichten sowie Erinnerungen auch dann zurück, wenn deine Computer aus sind, und alle deine Computer sowie dein Smartphone-Browser sehen dieselben Konten.',
+    'An always-on computer (Raspberry Pi, NAS, old laptop) running Kito. It sends scheduled messages and brings back snoozed messages and reminders even when your computers are off, and all your computers and your phone’s browser see the same accounts.':
+      'Ein dauerhaft laufender Rechner (Raspberry Pi, NAS, alter Laptop) mit Kito. Er sendet geplante Nachrichten und holt zurückgestellte Nachrichten sowie Erinnerungen auch dann zurück, wenn deine Computer aus sind, und alle deine Computer sowie dein Smartphone-Browser sehen dieselben Konten.',
     '1. On the server, run:': '1. Auf dem Server ausführen:',
     'It prints the address (e.g. {example}) and a pairing code. Installing on a Raspberry Pi: README, section “Home server”.':
       'Gibt die Adresse (z. B. {example}) und einen Kopplungscode aus. Installation auf einem Raspberry Pi: README, Abschnitt „Home server“.',

@@ -1,26 +1,26 @@
 {
-  "name": "octopus-mail",
-  "productName": "Octopus Mail",
-  "version": "0.2.0",
+  "name": "kito",
+  "productName": "Kito",
+  "version": "0.3.0",
   "description": "Free, local-first desktop mail client with Smart Inbox, AI, calendar and an agent CLI",
   "author": {
-    "name": "Krabi",
-    "url": "https://github.com/CFGPeter"
+    "name": "Pascal Misler",
+    "url": "https://github.com/ca669"
   },
   "license": "MIT",
-  "homepage": "https://github.com/CFGPeter/octopus-mail",
+  "homepage": "https://github.com/ca669/kito",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/CFGPeter/octopus-mail.git"
+    "url": "git+https://github.com/ca669/kito.git"
   },
   "bugs": {
-    "url": "https://github.com/CFGPeter/octopus-mail/issues"
+    "url": "https://github.com/ca669/kito/issues"
   },
   "private": true,
   "main": "out/main/index.js",
   "type": "commonjs",
   "bin": {
-    "octo": "out/cli/octo.js"
+    "kito": "out/cli/kito.js"
   },
   "scripts": {
     "dev": "electron-vite dev",
@@ -79,8 +79,9 @@
     "zustand": "^5.0.15"
   },
   "build": {
-    "appId": "pl.madoctopus.octopusmail",
-    "productName": "Octopus Mail",
+    "appId": "dev.kito.mail",
+    "productName": "Kito",
+    "afterSign": "scripts/after-sign-mac.cjs",
     "directories": {
       "output": "dist",
       "buildResources": "resources"
@@ -129,8 +130,8 @@
       "icon": "resources/icon.ico",
       "extraFiles": [
         {
-          "from": "resources/octo.cmd",
-          "to": "octo.cmd"
+          "from": "resources/kito.cmd",
+          "to": "kito.cmd"
         }
       ]
     },
@@ -139,21 +140,22 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Octopus Mail",
+      "shortcutName": "Kito",
       "installerSidebar": "resources/installerSidebar.bmp",
       "uninstallerSidebar": "resources/installerSidebar.bmp",
-      "artifactName": "Octopus-Mail-Setup-${version}.${ext}",
+      "artifactName": "Kito-Setup-${version}.${ext}",
       "multiLanguageInstaller": true,
       "installerLanguages": [
         "en_US",
+        "de_DE",
         "pl_PL"
       ]
     },
     "protocols": [
       {
-        "name": "Octopus Mail",
+        "name": "Kito",
         "schemes": [
-          "octopus-mail"
+          "kito-mail"
         ]
       }
     ],
@@ -166,32 +168,32 @@
       "category": "public.app-category.productivity",
       "extraFiles": [
         {
-          "from": "resources/mac/octo",
-          "to": "MacOS/octo"
+          "from": "resources/mac/kito",
+          "to": "MacOS/kito"
         }
       ],
-      "artifactName": "Octopus-Mail-${version}-${arch}.${ext}"
+      "artifactName": "Kito-${version}-${arch}.${ext}"
     },
     "linux": {
       "target": [
         "AppImage",
         "deb"
       ],
-      "executableName": "octopus-mail",
+      "executableName": "kito",
       "icon": "resources/icon.png",
       "category": "Network;Email",
       "synopsis": "Free, local-first mail client with Smart Inbox, AI and calendar",
-      "description": "Octopus Mail: IMAP/SMTP mail client with Smart Inbox, Gatekeeper, snooze, send later, AI (Ollama/Claude), CalDAV calendar, a home server and a CLI/MCP server for AI agents.",
+      "description": "Kito: IMAP/SMTP mail client with Smart Inbox, Gatekeeper, snooze, send later, AI (Ollama/Claude), CalDAV calendar, a home server and a CLI/MCP server for AI agents.",
       "mimeTypes": [
-        "x-scheme-handler/octopus-mail"
+        "x-scheme-handler/kito-mail"
       ],
       "extraFiles": [
         {
-          "from": "resources/linux/octo",
-          "to": "octo"
+          "from": "resources/linux/kito",
+          "to": "kito"
         }
       ],
-      "artifactName": "Octopus-Mail-${version}-${arch}.${ext}"
+      "artifactName": "Kito-${version}-${arch}.${ext}"
     },
     "deb": {
       "afterInstall": "resources/linux/after-install.tpl",

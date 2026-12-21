@@ -102,7 +102,7 @@ export async function buildMime(
   const messageId = opts.messageId || d.msgid || newMessageId(fromEmail)
   const autoBcc = getKV<string>(`autoBcc:${acc.id}`, '')
 
-  const headers: Record<string, string> = { 'X-Mailer': 'Octopus Mail' }
+  const headers: Record<string, string> = { 'X-Mailer': 'Kito' }
   if (opts.asDraft) headers['X-Octopus-Draft'] = String(draftId)
   const composer = new MailComposer({
     from: { name: fromName, address: fromEmail },

@@ -147,7 +147,7 @@ export default function Sidebar() {
     <aside className="flex h-full w-[248px] shrink-0 flex-col border-r border-line bg-panel">
       <div className="flex items-center gap-2 px-3 pb-2 pt-3">
         <img src={logo} alt="" className="h-8 w-8" draggable={false} />
-        <div className="flex-1 font-semibold tracking-tight">Octopus Mail</div>
+        <div className="flex-1 font-semibold tracking-tight">Kito</div>
         <IconButton title={t('Sync now')} onClick={() => void api.syncNow().catch(() => undefined)}>
           {syncing ? <Spinner /> : <RefreshCw size={15} />}
         </IconButton>

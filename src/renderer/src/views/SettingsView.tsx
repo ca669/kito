@@ -180,7 +180,7 @@ function EditAccount({ account, onClose, onError }: { account: Account; onClose:
     <Modal open onClose={onClose} title={t('Account {email}', { email: account.email })} width={640} footer={
       <>
         <Button variant="danger" className="mr-auto" onClick={async () => {
-          if (!window.confirm(t('Remove the account {email} from Octopus Mail? Your mail on the server stays untouched.', { email: account.email }))) return
+          if (!window.confirm(t('Remove the account {email} from Kito? Your mail on the server stays untouched.', { email: account.email }))) return
           await api.removeAccount(account.id)
           onClose()
         }}><Trash2 size={14} /> {t('Remove account')}</Button>
@@ -711,7 +711,7 @@ function ServerTab() {
     }
     return (
       <>
-        <Section title={t('Home server')} hint={t('An always-on computer (Raspberry Pi, NAS, old laptop) running Octopus Mail. It sends scheduled messages and brings back snoozed messages and reminders even when your computers are off, and all your computers and your phone’s browser see the same accounts.')}>
+        <Section title={t('Home server')} hint={t('An always-on computer (Raspberry Pi, NAS, old laptop) running Kito. It sends scheduled messages and brings back snoozed messages and reminders even when your computers are off, and all your computers and your phone’s browser see the same accounts.')}>
           <div className="py-2 text-[13px] leading-relaxed">
             <div className="mb-1 font-medium">{t('1. On the server, run:')}</div>
             <code className="selectable block rounded-lg bg-surface-2 px-3 py-2 text-[12.5px]">octo serve</code>
@@ -837,7 +837,7 @@ function AboutTab() {
   const [dir, setDir] = useState('')
   useEffect(() => void window.octo.dataDir().then(setDir), [])
   return (
-    <Section title={`Octopus Mail ${APP_VERSION}`}>
+    <Section title={`Kito ${APP_VERSION}`}>
       <div className="py-1 text-[13px]">{t('A free email client with Smart Inbox, Gatekeeper, AI, a calendar and access for AI agents.')}</div>
       <div className="py-1 text-[12.5px] text-muted">
         {t('Open source (MIT license):')}{' '}

@@ -180,8 +180,8 @@ export default {
     'Couldn’t sync: {list}': 'Synchronisierung fehlgeschlagen: {list}',
     'Calendars synced': 'Kalender synchronisiert',
     'Remove calendar?': 'Kalender entfernen?',
-    '“{name}” will be removed from Octopus Mail together with its locally saved events.':
-      '„{name}“ wird zusammen mit seinen lokal gespeicherten Terminen aus Octopus Mail entfernt.',
+    '“{name}” will be removed from Kito together with its locally saved events.':
+      '„{name}“ wird zusammen mit seinen lokal gespeicherten Terminen aus Kito entfernt.',
     'The local calendar’s events will be lost.': 'Die Termine des lokalen Kalenders gehen verloren.',
     'Data on the server stays unchanged.': 'Die Daten auf dem Server bleiben unverändert.',
     Remove: 'Entfernen',

@@ -46,7 +46,7 @@ export function loginPage(lang: Lang, error?: LoginError): string {
   return withLang(lang, () => {
     const err = error === 'too-many' ? t('Too many attempts — wait 10 minutes.') : error === 'bad-code' ? t('Invalid or expired code.') : ''
     return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${t('Octopus Mail — sign in')}</title>
+<title>${t('Kito — sign in')}</title>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#15151b">
 <style>
 :root{color-scheme:light dark;--a:#5b4cf0}
@@ -59,7 +59,7 @@ button{margin-top:12px;width:100%;height:42px;border:0;border-radius:10px;backgr
 .err{color:#d93a3a;font-size:13px;margin-top:10px}
 code{font-size:12.5px}
 </style></head><body><form class="card" method="post" action="/api/login">
-<img src="/logo.svg" alt="" onerror="this.remove()"><h1>Octopus Mail</h1>
+<img src="/logo.svg" alt="" onerror="this.remove()"><h1>Kito</h1>
 <p>${t('Enter the pairing code from your home server.')}<br>${t('New code:')} <code>octo server pair</code></p>
 <input name="code" placeholder="XXXX-XXXX" autocomplete="one-time-code" autofocus required maxlength="9">
 <button type="submit">${t('Connect')}</button>${err ? `<div class="err">${err}</div>` : ''}

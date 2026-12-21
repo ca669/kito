@@ -59,9 +59,9 @@ jobs:
           OCTO_HOME: ${{ runner.temp }}/octo-ci
           OCTO_SECRETS: memory
         run: |
-          node out/cli/octo.js help > /dev/null
-          node out/cli/octo.js accounts --no-sync
-          node out/cli/octo.js status
+          node out/cli/kito.js help > /dev/null
+          node out/cli/kito.js accounts --no-sync
+          node out/cli/kito.js status
 
   home-server:
     name: Instalator serwera domowego (Linux + systemd)
