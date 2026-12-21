@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping! Octopus Mail is a hobby project, so small, focused pull requests work best.
+Thanks for helping! Kito is an open-source project, so small, focused pull requests work best.
 
 ## Getting started
 
@@ -18,9 +18,9 @@ temporary folder and `OCTO_SECRETS=memory|file`. Please keep it that way in new 
 
 ## Guidelines
 
-- UI texts are written in English and wrapped in `t()` / `tp()` from `src/shared/i18n.ts`; add the Polish
-  translation to the matching file in `src/shared/locales/pl/`. `npm run i18n:check` lists anything missing.
+- UI texts are written in English and wrapped in `t()` / `tp()` from `src/shared/i18n.ts`; add German and Polish
+  translations to the matching files in `src/shared/locales/de/` and `src/shared/locales/pl/`. `npm run i18n:check` lists anything missing.
 - Colours come only from the theme tokens in `src/renderer/src/index.css` (light and dark).
 - Engine changes need a test in `tests/` (GreenMail covers IMAP/SMTP).
-- Octopus Mail is an independent project. Do not contribute code, images or text taken from
-  Spark or any other proprietary app.
+- Kito is an independent project. Do not contribute code, images or text taken from
+  proprietary apps.
