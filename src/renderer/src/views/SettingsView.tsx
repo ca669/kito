@@ -2,7 +2,7 @@ import {
   Bell, Bot, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
 } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
-import type { Account, AgentAccess, AppSettings, Rule, RuleAction, RuleCondition, Signature, Template } from '../../../shared/types'
+import type { Account, AgentAccess, AppSettings, ColorPalette, Rule, RuleAction, RuleCondition, Signature, Template } from '../../../shared/types'
 import { dateLocale, getLang, LANGUAGES, t, tp } from '../../../shared/i18n'
 import { api, errorText } from '../lib/api'
 import { copyText, fullDate } from '../lib/format'
@@ -280,9 +280,18 @@ function EditAccount({ account, onClose, onError }: { account: Account; onClose:
   )
 }
 
+const PALETTES: { id: ColorPalette; label: () => string; darkBg: string; lightBg: string; accent: string }[] = [
+  { id: 'midnight', label: () => t('Midnight'), darkBg: '#1c243b', lightBg: '#eaeef6', accent: '#2563eb' },
+  { id: 'amber', label: () => t('Amber'), darkBg: '#2b2317', lightBg: '#efeae0', accent: '#d97706' },
+  { id: 'forest', label: () => t('Forest'), darkBg: '#182521', lightBg: '#e9f0ec', accent: '#0f766e' },
+  { id: 'indigo', label: () => t('Indigo'), darkBg: '#191922', lightBg: '#ececf3', accent: '#5b4cf0' },
+  { id: 'mono', label: () => t('Monochrome'), darkBg: '#161619', lightBg: '#f0f0f2', accent: '#52525b' },
+]
+
 function GeneralTab() {
   const [s, set] = useSettings()
   const { accounts } = useStore()
+  const activePalette = s.palette || 'midnight'
   return (
     <>
       <Section title={t('Appearance')}>
@@ -290,6 +299,31 @@ function GeneralTab() {
           <Select value={s.language} onChange={(v) => set({ language: v })} options={LANGUAGES.map((l) => ({ value: l.value, label: l.value === 'auto' ? t('Automatic (system language)') : l.label }))} />
         </Field>
         <Field label={t('Theme')}><Select value={s.theme} onChange={(v) => set({ theme: v })} options={[{ value: 'system', label: t('Match system') }, { value: 'light', label: t('Light') }, { value: 'dark', label: t('Dark') }]} /></Field>
+        <Field label={t('Color theme')}>
+          <div className="grid grid-cols-5 max-md:grid-cols-2 gap-2 pt-0.5">
+            {PALETTES.map((p) => {
+              const active = activePalette === p.id
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => set({ palette: p.id })}
+                  className={cx(
+                    'flex flex-col items-center gap-1.5 rounded-xl border p-2 text-[12px] transition-all hover:bg-hover',
+                    active ? 'border-accent bg-accent-soft font-medium text-fg' : 'border-line bg-surface text-muted',
+                  )}
+                >
+                  <span className="flex h-7 w-full overflow-hidden rounded-lg border border-black/10">
+                    <span className="h-full w-1/2" style={{ background: p.darkBg }} />
+                    <span className="h-full w-1/4" style={{ background: p.lightBg }} />
+                    <span className="h-full w-1/4" style={{ background: p.accent }} />
+                  </span>
+                  <span>{p.label()}</span>
+                </button>
+              )
+            })}
+          </div>
+        </Field>
         <Field label={t('List density')}><Select value={s.density} onChange={(v) => set({ density: v })} options={[{ value: 'comfortable', label: t('Comfortable (with preview)') }, { value: 'compact', label: t('Compact') }]} /></Field>
       </Section>
       <Section title={t('Startup')}>
@@ -887,7 +921,7 @@ function ServerTab() {
       </Section>
       <Section title={t('Claude Code with a home server')}>
         <div className="py-2 text-[12.5px] leading-relaxed text-muted">
-          {rich(t('The agent connects to the server over SSH, e.g.: {cmd}'), { cmd: <code className="selectable">claude mcp add octopus-mail --scope user -- ssh pi@{host} octo mcp</code> })}
+          {rich(t('The agent connects to the server over SSH, e.g.: {cmd}'), { cmd: <code className="selectable">claude mcp add kito --scope user -- ssh pi@{host} kito mcp</code> })}
         </div>
       </Section>
     </>
@@ -910,9 +944,9 @@ function AboutTab() {
       <div className="py-1 text-[13px]">{t('A free email client with Smart Inbox, Gatekeeper, AI, a calendar and access for AI agents.')}</div>
       <div className="py-1 text-[12.5px] text-muted">
         {t('Open source (MIT license):')}{' '}
-        <button className="text-accent hover:underline" onClick={() => void window.octo.openExternal('https://github.com/CFGPeter/octopus-mail')}>github.com/CFGPeter/octopus-mail</button>
+        <button className="text-accent hover:underline" onClick={() => void window.octo.openExternal('https://github.com/ca669/kito')}>github.com/ca669/kito</button>
         {' · '}
-        <button className="text-accent hover:underline" onClick={() => void window.octo.openExternal('https://github.com/CFGPeter/octopus-mail/issues')}>{t('report a bug')}</button>
+        <button className="text-accent hover:underline" onClick={() => void window.octo.openExternal('https://github.com/ca669/kito/issues')}>{t('report a bug')}</button>
       </div>
       <div className="py-1 text-[12.5px] text-muted">{t('App data:')} <button className="text-accent hover:underline" onClick={() => void window.octo.showItem(dir)}>{dir}</button></div>
     </Section>

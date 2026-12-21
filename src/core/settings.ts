@@ -4,6 +4,7 @@ import { bus } from './events'
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
+  palette: 'midnight',
   density: 'comfortable',
   language: 'auto',
   smartInbox: true,

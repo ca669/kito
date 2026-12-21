@@ -419,6 +419,7 @@ export function applyTheme(s: AppSettings | null) {
   const pref = s?.theme || 'system'
   const dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
   document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  document.documentElement.dataset.palette = s?.palette || 'midnight'
   document.documentElement.dataset.density = s?.density || 'comfortable'
 }
 

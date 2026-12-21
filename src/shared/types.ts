@@ -359,8 +359,11 @@ export interface HistoryEntry {
   ok: boolean
 }
 
+export type ColorPalette = 'midnight' | 'amber' | 'forest' | 'indigo' | 'mono'
+
 export interface AppSettings {
   theme: 'system' | 'light' | 'dark'
+  palette: ColorPalette
   density: 'comfortable' | 'compact'
   /** UI language; 'auto' follows the system */
   language: 'auto' | 'en' | 'de' | 'pl'
