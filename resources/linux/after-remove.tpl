@@ -25,7 +25,7 @@ if [ -f "$APPARMOR_PROFILE_DEST" ]; then
   fi
   rm -f "$APPARMOR_PROFILE_DEST"
 fi
-# Octopus Mail: remove the `octo` CLI link
-if [ "$(readlink /usr/bin/octo 2>/dev/null)" = '/opt/${sanitizedProductName}/octo' ]; then
-  rm -f '/usr/bin/octo'
+# Kito: remove the `kito-cli` CLI link
+if [ "$(readlink /usr/bin/kito-cli 2>/dev/null)" = '/opt/${sanitizedProductName}/kito-cli' ]; then
+  rm -f '/usr/bin/kito-cli'
 fi

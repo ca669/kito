@@ -169,7 +169,7 @@
       "extraFiles": [
         {
           "from": "resources/mac/kito",
-          "to": "MacOS/kito"
+          "to": "MacOS/kito-cli"
         }
       ],
       "artifactName": "Kito-${version}-${arch}.${ext}"
@@ -190,7 +190,7 @@
       "extraFiles": [
         {
           "from": "resources/linux/kito",
-          "to": "kito"
+          "to": "kito-cli"
         }
       ],
       "artifactName": "Kito-${version}-${arch}.${ext}"

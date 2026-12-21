@@ -345,9 +345,11 @@ function registerIpc(): void {
   ipcMain.handle('show-item', (_e, p: string) => shell.showItemInFolder(p))
   ipcMain.handle('data-dir', () => dataDir())
   const cliInfo = () => {
-    // installed: the kito wrapper next to the executable runs the CLI with Electron's own Node; dev: plain node + bundle
-    const wrapper = process.platform === 'win32' ? 'kito.cmd' : 'kito'
-    if (app.isPackaged) return { script: path.join(path.dirname(process.execPath), wrapper), node: '', packaged: true }
+    // installed: the kito-cli / kito.cmd wrapper next to the executable runs the CLI with Electron's own Node; dev: plain node + bundle
+    const wrapper = process.platform === 'win32' ? 'kito.cmd' : 'kito-cli'
+    if (app.isPackaged) {
+      return { script: path.join(path.dirname(process.execPath), wrapper), node: '', packaged: true }
+    }
     return { script: path.join(app.getAppPath(), 'out', 'cli', 'kito.js'), node: 'node', packaged: false }
   }
   const cliCommand = () => {
