@@ -6,10 +6,10 @@
 
 ### A fast, local-first email client with Smart Inbox, AI, calendar, and your own home server instead of somebody else's cloud.
 
-[![MIT license](https://img.shields.io/badge/license-MIT-f4c430?style=flat-square)](LICENSE)
-[![macOS · Windows · Linux](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-5b4cf0?style=flat-square)](#install)
-[![Languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Deutsch%20%C2%B7%20Polski-5c4ee5?style=flat-square)](#features)
-[![MCP](https://img.shields.io/badge/AI%20agents-MCP%20%2B%20CLI-5c4ee5?style=flat-square)](#ai-agents-cli-and-mcp)
+[![MIT license](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](LICENSE)
+[![macOS · Windows · Linux](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-18181b?style=flat-square)](#install)
+[![Languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Deutsch%20%C2%B7%20Polski-27272a?style=flat-square)](#features)
+[![MCP](https://img.shields.io/badge/AI%20agents-MCP%20%2B%20CLI-27272a?style=flat-square)](#ai-agents-cli-and-mcp)
 
 </div>
 

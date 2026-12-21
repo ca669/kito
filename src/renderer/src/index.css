@@ -3,50 +3,50 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  --bg: #f4f4f7;
-  --panel: #ececf1;
+  --bg: #f6f6f7;
+  --panel: #f0f0f2;
   --surface: #ffffff;
-  --surface-2: #f8f8fb;
-  --hover: #f1f1f6;
-  --border: #e3e3ea;
-  --text: #1c1c22;
-  --muted: #6b6b78;
-  --faint: #9d9daa;
-  --accent: #5b4cf0;
+  --surface-2: #f7f7f8;
+  --hover: #ededf0;
+  --border: #e4e4e7;
+  --text: #18181b;
+  --muted: #71717a;
+  --faint: #a1a1aa;
+  --accent: #18181b;
   --accent-fg: #ffffff;
-  --accent-soft: #ecebff;
-  --danger: #d93a3a;
-  --success: #1f9d61;
-  --warning: #c98a0b;
-  --pin: #e8a10c;
-  --people: #5b4cf0;
-  --notification: #0e8fb4;
-  --newsletter: #c2410c;
-  --shadow: 0 10px 30px rgba(20, 20, 40, 0.14), 0 2px 6px rgba(20, 20, 40, 0.08);
+  --accent-soft: #eaecef;
+  --danger: #dc2626;
+  --success: #16a34a;
+  --warning: #ca8a04;
+  --pin: #d97706;
+  --people: #3f3f46;
+  --notification: #0369a1;
+  --newsletter: #b45309;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.10), 0 2px 6px rgba(0, 0, 0, 0.06);
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --bg: #141418;
-  --panel: #18181d;
-  --surface: #1e1e24;
-  --surface-2: #23232a;
-  --hover: #27272f;
-  --border: #2e2e37;
-  --text: #ececf2;
-  --muted: #a0a0ad;
-  --faint: #6e6e7a;
-  --accent: #8d80ff;
-  --accent-fg: #0f0f14;
-  --accent-soft: #2a2650;
-  --danger: #f06262;
-  --success: #3ccf8a;
-  --warning: #f0b43c;
-  --pin: #f5b82e;
-  --people: #9d92ff;
-  --notification: #4cc3e6;
-  --newsletter: #fb8a4c;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
+  --bg: #111113;
+  --panel: #161619;
+  --surface: #1b1b1f;
+  --surface-2: #222227;
+  --hover: #26262c;
+  --border: #2c2c33;
+  --text: #f4f4f5;
+  --muted: #a1a1aa;
+  --faint: #71717a;
+  --accent: #f4f4f5;
+  --accent-fg: #111113;
+  --accent-soft: #27272e;
+  --danger: #f87171;
+  --success: #4ade80;
+  --warning: #facc15;
+  --pin: #fbbf24;
+  --people: #d4d4d8;
+  --notification: #38bdf8;
+  --newsletter: #fb923c;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
   color-scheme: dark;
 }
 

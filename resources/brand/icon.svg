@@ -1,14 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="kito-bg" x1="120" y1="64" x2="904" y2="960" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6b5cff"/>
-      <stop offset="100%" stop-color="#4b3cd6"/>
+    <linearGradient id="kito-bg" x1="160" y1="48" x2="864" y2="976" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2b2b30"/>
+      <stop offset="100%" stop-color="#141417"/>
+    </linearGradient>
+    <linearGradient id="kito-wing" x1="220" y1="230" x2="768" y2="590" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e4e4e7"/>
     </linearGradient>
   </defs>
   <rect x="48" y="48" width="928" height="928" rx="232" fill="url(#kito-bg)"/>
-  <rect x="50" y="50" width="924" height="924" rx="230" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="4"/>
-  <!-- Minimalist origami kite / paper plane -->
-  <path d="M768 232L216 476C198 484 199 510 218 516L436 588L768 232Z" fill="#ffffff"/>
-  <path d="M768 232L436 588L508 806C514 825 540 826 548 808L768 232Z" fill="#dad5ff"/>
-  <path d="M436 588L556 640L768 232L436 588Z" fill="#b8afff"/>
+  <rect x="50" y="50" width="924" height="924" rx="230" fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="4"/>
+  <!-- Minimalist monochrome origami kite / paper plane -->
+  <path d="M768 232L216 476C198 484 199 510 218 516L436 588L768 232Z" fill="url(#kito-wing)"/>
+  <path d="M768 232L436 588L508 806C514 825 540 826 548 808L768 232Z" fill="#a1a1aa"/>
+  <path d="M436 588L556 640L768 232L436 588Z" fill="#71717a"/>
 </svg>
