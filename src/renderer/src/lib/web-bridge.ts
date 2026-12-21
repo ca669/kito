@@ -134,6 +134,13 @@ export function installWebBridge(): void {
     showItem: async () => undefined,
     dataDir: async () => t('(home server)'),
     cliPath: async () => ({ script: '', node: '', packaged: false }),
+    skillsList: async () => [],
+    skillsInstall: async () => {
+      throw new Error(t('Not available in the browser'))
+    },
+    skillsRemove: async () => {
+      throw new Error(t('Not available in the browser'))
+    },
     setBadge: async (_dataUrl: string | null, count: number) => {
       document.title = count ? `(${count}) Kito` : 'Kito'
     },

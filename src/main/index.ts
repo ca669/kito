@@ -10,6 +10,7 @@ import { resolveSenderLogo } from '../core/avatars'
 import { log } from '../core/events'
 import { startOAuth, type OAuthClient, type OAuthProvider } from '../core/oauth'
 import { dataDir } from '../core/paths'
+import { installAgentSkill, listAgentSkills, removeAgentSkill, type SkillTarget } from '../core/skills'
 import { type Backend, LocalBackend, loadRemoteConfig, RemoteBackend, remoteConfigPath } from './backend'
 
 const PROTOCOL = 'kito-mail'
@@ -343,12 +344,20 @@ function registerIpc(): void {
   })
   ipcMain.handle('show-item', (_e, p: string) => shell.showItemInFolder(p))
   ipcMain.handle('data-dir', () => dataDir())
-  ipcMain.handle('cli-path', () => {
+  const cliInfo = () => {
     // installed: the kito wrapper next to the executable runs the CLI with Electron's own Node; dev: plain node + bundle
     const wrapper = process.platform === 'win32' ? 'kito.cmd' : 'kito'
     if (app.isPackaged) return { script: path.join(path.dirname(process.execPath), wrapper), node: '', packaged: true }
     return { script: path.join(app.getAppPath(), 'out', 'cli', 'kito.js'), node: 'node', packaged: false }
-  })
+  }
+  const cliCommand = () => {
+    const c = cliInfo()
+    return c.packaged ? `"${c.script}"` : `node "${c.script}"`
+  }
+  ipcMain.handle('cli-path', cliInfo)
+  ipcMain.handle('skills-list', () => listAgentSkills())
+  ipcMain.handle('skills-install', (_e, target: SkillTarget) => installAgentSkill(target, cliCommand()))
+  ipcMain.handle('skills-remove', (_e, target: SkillTarget) => removeAgentSkill(target))
   ipcMain.handle('set-badge', (_e, dataUrl: string | null, count: number) => {
     if (!win) return
     if (process.platform !== 'win32') {

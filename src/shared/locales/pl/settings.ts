@@ -248,6 +248,13 @@ const dict: Dictionary = {
     'Command line: {cmd}. The CLI also works when the app is closed and prints times in local time with the UTC offset.':
       'Wiersz poleceń: {cmd}. CLI działa także przy zamkniętej aplikacji, a czasy wypisuje w czasie lokalnym z przesunięciem UTC.',
     'Recent agent activity': 'Ostatnie działania agentów',
+    'Agent skills (kito-axi)': 'Skille agentów (kito-axi)',
+    'Install the Kito CLI skill directly into your coding agents so they can read mail, manage drafts and check your calendar using compact TOON output and --confirm safety previews.':
+      'Zainstaluj skill CLI Kito bezpośrednio w swoich agentach, aby mogły czytać pocztę, zarządzać szkicami i kalendarzem z kompaktowym wyjściem TOON i podglądem --confirm.',
+    'Installed': 'Zainstalowano',
+    'Install': 'Zainstaluj',
+    'Skill installed for {agent}': 'Zainstalowano skill dla {agent}',
+    'Skill removed from {agent}': 'Usunięto skill z {agent}',
     'None': 'Brak',
 
     // calendars

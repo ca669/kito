@@ -606,18 +606,38 @@ function AiTab() {
 function AgentsTab() {
   const { accounts, refreshMeta, toast } = useStore()
   const [cli, setCli] = useState<{ script: string; node: string; packaged: boolean } | null>(null)
+  const [skills, setSkills] = useState<{ id: 'claude' | 'codex' | 'antigravity'; name: string; path: string; installed: boolean; detected: boolean }[]>([])
+  const [skillBusy, setSkillBusy] = useState<string | null>(null)
   const [hist, setHist] = useState<Awaited<ReturnType<typeof api.history>>>([])
+  const loadSkills = () => void window.octo.skillsList().then(setSkills).catch(() => setSkills([]))
   useEffect(() => {
     void window.octo.cliPath().then(setCli)
+    loadSkills()
     void api.history(40).then((h) => setHist(h.filter((x) => x.actor === 'cli' || x.actor === 'mcp')))
   }, [])
-  const octo = cli ? (cli.packaged ? `"${cli.script}"` : `node "${cli.script}"`) : 'octo'
-  const mcpCmd = cli ? `claude mcp add octopus-mail --scope user -- ${octo} mcp` : ''
+  const kitoCmd = cli ? (cli.packaged ? `"${cli.script}"` : `node "${cli.script}"`) : 'kito'
+  const mcpCmd = cli ? `claude mcp add kito --scope user -- ${kitoCmd} mcp` : ''
   const copy = (text: string) =>
     void copyText(text).then(
       () => toast({ level: 'success', message: t('Copied') }),
       () => toast({ level: 'error', message: t('Could not copy') }),
     )
+  const toggleSkill = async (s: (typeof skills)[number]) => {
+    setSkillBusy(s.id)
+    try {
+      if (s.installed) {
+        await window.octo.skillsRemove(s.id)
+        toast({ level: 'info', message: t('Skill removed from {agent}', { agent: s.name }) })
+      } else {
+        await window.octo.skillsInstall(s.id)
+        toast({ level: 'success', message: t('Skill installed for {agent}', { agent: s.name }) })
+      }
+      loadSkills()
+    } catch (e) {
+      toast({ level: 'error', message: errorText(e) })
+    }
+    setSkillBusy(null)
+  }
   return (
     <>
       <Section title={t('AI agent access level')} hint={t('Applies to the `octo` CLI and the MCP server (Claude Code, Claude Desktop). It can only be changed here — an agent cannot raise its own permissions.')}>
@@ -628,13 +648,40 @@ function AgentsTab() {
           </div>
         ))}
       </Section>
+      {skills.length > 0 && (
+        <Section
+          title={t('Agent skills (kito-axi)')}
+          hint={t('Install the Kito CLI skill directly into your coding agents so they can read mail, manage drafts and check your calendar using compact TOON output and --confirm safety previews.')}
+        >
+          {skills.map((s) => (
+            <div key={s.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-0">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-[13.5px] font-medium">
+                  <span>{s.name}</span>
+                  {s.installed && <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success">{t('Installed')}</span>}
+                </div>
+                <div className="truncate text-[12px] text-muted">{s.path}</div>
+              </div>
+              <Button
+                size="sm"
+                variant={s.installed ? 'ghost' : 'primary'}
+                disabled={skillBusy === s.id}
+                onClick={() => void toggleSkill(s)}
+              >
+                {skillBusy === s.id && <Spinner />}
+                {s.installed ? t('Remove') : t('Install')}
+              </Button>
+            </div>
+          ))}
+        </Section>
+      )}
       <Section title={t('Connect to Claude Code')} hint={t('Once, in a terminal. Claude can then read and triage your mail and (if you allow it) send mail and manage your calendar.')}>
         <div className="flex items-center gap-2 py-1">
           <code className="selectable flex-1 break-all rounded-lg bg-surface-2 px-2 py-1.5 text-[12px]">{mcpCmd}</code>
           <IconButton title={t('Copy')} onClick={() => copy(mcpCmd)}><Copy size={14} /></IconButton>
         </div>
         <div className="py-1 text-[12.5px] text-muted">
-          {rich(t('Command line: {cmd}. The CLI also works when the app is closed and prints times in local time with the UTC offset.'), { cmd: <code className="selectable">{octo} help</code> })}
+          {rich(t('Command line: {cmd}. The CLI also works when the app is closed and prints times in local time with the UTC offset.'), { cmd: <code className="selectable">{kitoCmd} --help</code> })}
         </div>
       </Section>
       <Section title={t('Recent agent activity')}>

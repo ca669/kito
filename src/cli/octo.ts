@@ -12,6 +12,7 @@ import { engineRunning, initCore, lastSyncAge, startEngine, systemLocale } from 
 import { all, get } from '../core/db'
 import { drainOps } from '../core/ops'
 import { createService } from '../core/service'
+import { installAgentSkill, listAgentSkills, removeAgentSkill, type SkillTarget } from '../core/skills'
 import { sync } from '../core/sync'
 import { addr, addrs, fmtTime, table, toToon, trunc } from './format'
 
@@ -277,6 +278,33 @@ async function main(): Promise<void> {
   }
 
   switch (cmd) {
+    case 'skill': {
+      const sub = a._.shift() || 'list'
+      const valid: SkillTarget[] = ['claude', 'codex', 'antigravity']
+      const resolveTargets = (arg?: string): SkillTarget[] => {
+        if (!arg || arg === 'all') return valid
+        if (valid.includes(arg as SkillTarget)) return [arg as SkillTarget]
+        throw new CliError('kito skill list | install <claude|codex|antigravity|all> | remove <claude|codex|antigravity|all>')
+      }
+      if (sub === 'list') {
+        const list = listAgentSkills()
+        print(a, list, () => toToon({ skills: list }))
+        return
+      }
+      const targets = resolveTargets(a._[0])
+      const cliCmd = process.argv[1] ? `node "${path.resolve(process.argv[1])}"` : 'kito'
+      if (sub === 'install') {
+        const res = targets.map((tg) => installAgentSkill(tg, cliCmd))
+        print(a, res, () => toToon({ installed: res }))
+        return
+      }
+      if (sub === 'remove' || sub === 'uninstall') {
+        const res = targets.map((tg) => removeAgentSkill(tg))
+        print(a, res, () => toToon({ removed: res }))
+        return
+      }
+      throw new CliError('kito skill list | install <claude|codex|antigravity|all> | remove <claude|codex|antigravity|all>')
+    }
     case 'mcp': {
       const { runMcp } = await import('./mcp')
       await runMcp()

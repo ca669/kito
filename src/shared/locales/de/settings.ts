@@ -250,6 +250,13 @@ export default {
     'Command line: {cmd}. The CLI also works when the app is closed and prints times in local time with the UTC offset.':
       'Kommandozeile: {cmd}. Die CLI funktioniert auch bei geschlossener App und gibt Zeiten in Ortszeit mit UTC-Versatz aus.',
     'Recent agent activity': 'Letzte Agenten-Aktivitäten',
+    'Agent skills (kito-axi)': 'Agent-Skills (kito-axi)',
+    'Install the Kito CLI skill directly into your coding agents so they can read mail, manage drafts and check your calendar using compact TOON output and --confirm safety previews.':
+      'Installiere den Kito-CLI-Skill direkt in deine Coding-Agents, damit sie Mails lesen, Entwürfe verwalten und deinen Kalender mit kompakter TOON-Ausgabe und --confirm-Vorschau nutzen können.',
+    'Installed': 'Installiert',
+    'Install': 'Installieren',
+    'Skill installed for {agent}': 'Skill für {agent} installiert',
+    'Skill removed from {agent}': 'Skill aus {agent} entfernt',
     'None': 'Keine',
 
     // calendars
