@@ -47,3 +47,80 @@ export function table(rows: Record<string, unknown>[], cols: { key: string; labe
   const body = rows.map((r) => cols.map((c, i) => pad(String(r[c.key] ?? ''), widths[i])).join('  '))
   return [head, sep, ...body].join('\n')
 }
+
+function toonScalar(v: unknown): string {
+  if (v === null || v === undefined) return 'null'
+  if (typeof v === 'boolean' || typeof v === 'number') return String(v)
+  const s = String(v)
+  if (!s) return '""'
+  if (/[\n\r,"':]/.test(s) || /^\s|\s$/.test(s)) return JSON.stringify(s)
+  return s
+}
+
+function isPlainObj(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v)
+}
+
+/** Compact Token-Oriented Object Notation (TOON) for agent-friendly CLI output. */
+export function toToon(value: unknown, indent = 0): string {
+  const pad = ' '.repeat(indent)
+  if (value === null || value === undefined || typeof value !== 'object') return `${pad}${toonScalar(value)}`
+  if (Array.isArray(value)) {
+    if (!value.length) return `${pad}[]`
+    if (value.every((x) => isPlainObj(x))) {
+      const keys = Object.keys(value[0])
+      const uniform = keys.length > 0 && value.every((x) => {
+        const k = Object.keys(x)
+        return k.length === keys.length && k.every((key, idx) => key === keys[idx] && (x[key] === null || typeof x[key] !== 'object'))
+      })
+      if (uniform) {
+        const head = `${pad}[${value.length}]{${keys.join(',')}}:`
+        const rows = value.map((row) => `${pad}  ${keys.map((k) => toonScalar(row[k])).join(',')}`)
+        return [head, ...rows].join('\n')
+      }
+    }
+    if (value.every((x) => x === null || typeof x !== 'object')) {
+      return `${pad}[${value.length}]: ${value.map(toonScalar).join(',')}`
+    }
+    return value.map((item) => {
+      if (isPlainObj(item)) {
+        const lines = toToon(item, indent + 2).split('\n')
+        return `${pad}- ${lines[0].trimStart()}\n${lines.slice(1).join('\n')}`.trimEnd()
+      }
+      return `${pad}- ${toonScalar(item)}`
+    }).join('\n')
+  }
+  const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined)
+  if (!entries.length) return `${pad}{}`
+  const out: string[] = []
+  for (const [k, v] of entries) {
+    if (v === null || typeof v !== 'object') {
+      out.push(`${pad}${k}: ${toonScalar(v)}`)
+    } else if (Array.isArray(v)) {
+      if (!v.length) out.push(`${pad}${k}: []`)
+      else if (v.every((x) => isPlainObj(x))) {
+        const keys = Object.keys(v[0])
+        const uniform = keys.length > 0 && v.every((x) => {
+          const ks = Object.keys(x)
+          return ks.length === keys.length && ks.every((key, idx) => key === keys[idx] && (x[key] === null || typeof x[key] !== 'object'))
+        })
+        if (uniform) {
+          out.push(`${pad}${k}[${v.length}]{${keys.join(',')}}:`)
+          for (const row of v) out.push(`${pad}  ${keys.map((key) => toonScalar(row[key])).join(',')}`)
+        } else {
+          out.push(`${pad}${k}[${v.length}]:`)
+          out.push(toToon(v, indent + 2))
+        }
+      } else if (v.every((x) => x === null || typeof x !== 'object')) {
+        out.push(`${pad}${k}[${v.length}]: ${v.map(toonScalar).join(',')}`)
+      } else {
+        out.push(`${pad}${k}[${v.length}]:`)
+        out.push(toToon(v, indent + 2))
+      }
+    } else {
+      out.push(`${pad}${k}:`)
+      out.push(toToon(v, indent + 2))
+    }
+  }
+  return out.join('\n')
+}

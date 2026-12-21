@@ -13,11 +13,11 @@ import { all, get } from '../core/db'
 import { drainOps } from '../core/ops'
 import { createService } from '../core/service'
 import { sync } from '../core/sync'
-import { addr, addrs, fmtTime, table, trunc } from './format'
+import { addr, addrs, fmtTime, table, toToon, trunc } from './format'
 
 const VERSION = APP_VERSION
 const BOOL_FLAGS = new Set([
-  'json', 'wait', 'stream', 'no-signature', 'signature', 'reply-all', 'new-senders', 'all', 'force', 'help', 'unread',
+  'json', 'toon', 'axi', 'confirm', 'wait', 'stream', 'no-signature', 'signature', 'reply-all', 'new-senders', 'all', 'force', 'help', 'unread',
   'no-sync', 'ascending', 'download-attachments', 'html', 'quiet', 'no-wait', 'personal',
 ])
 
@@ -60,7 +60,13 @@ class CliError extends Error {}
 
 function print(a: Args, data: unknown, text: () => string): void {
   if (a.b.has('json')) process.stdout.write(JSON.stringify(data, null, 2) + '\n')
+  else if (a.b.has('toon') || a.b.has('axi')) process.stdout.write(toToon(data) + '\n')
   else process.stdout.write(text() + '\n')
+}
+
+function printPreview(a: Args, payload: Record<string, unknown>): void {
+  if (a.b.has('json')) process.stdout.write(JSON.stringify(payload, null, 2) + '\n')
+  else process.stdout.write(toToon(payload) + '\n')
 }
 
 function when(input: string | undefined, label: string): number | undefined {
@@ -215,7 +221,7 @@ async function main(): Promise<void> {
   initLang(undefined, systemLocale())
   const a = parseArgs(process.argv.slice(2))
   const cmd = a._.shift()
-  if (!cmd || cmd === 'help' || a.b.has('help')) {
+  if (cmd === 'help' || a.b.has('help')) {
     console.log(help())
     return
   }
@@ -224,6 +230,51 @@ async function main(): Promise<void> {
     return
   }
   initCore()
+
+  if (!cmd || cmd === 'dashboard') {
+    const accounts = svc.listAccounts()
+    const counts = svc.counts()
+    const nowMs = Date.now()
+    const upcoming = svc.listEvents(nowMs, nowMs + 24 * 3600_000)
+    const dash = {
+      kito: {
+        version: VERSION,
+        engine: engineRunning() ? 'running' : 'offline',
+        accounts: accounts.length,
+      },
+      inbox: {
+        unread: counts.inboxUnread,
+        people: counts.categories.people,
+        notifications: counts.categories.notification,
+        newsletters: counts.categories.newsletter,
+        new_senders: counts.newsenders,
+        pinned: counts.pinned,
+        snoozed: counts.snoozed,
+        reminders: counts.reminders,
+        drafts: counts.drafts,
+        scheduled: counts.scheduled,
+      },
+      accounts: accounts.map((acc) => ({
+        email: acc.email,
+        label: acc.label || acc.name,
+        access: acc.agent_access,
+        enabled: acc.enabled,
+        last_sync: fmtTime(acc.last_sync),
+      })),
+      upcoming_24h: upcoming.slice(0, 8).map((ev) => ({
+        start: fmtTime(ev.start),
+        title: trunc(ev.summary, 48),
+        location: trunc(ev.location || '', 30),
+      })),
+      help: [
+        'Run `kito --help` for all commands',
+        'Add `--toon` to any command for compact agent output, or `--json` for JSON',
+        'High-impact writes (`send`, `delete-forever`, `draft --delete`, `event delete`) preview until `--confirm`',
+      ],
+    }
+    print(a, dash, () => toToon(dash))
+    return
+  }
 
   switch (cmd) {
     case 'mcp': {
@@ -474,7 +525,19 @@ New code: octo server pair · Device list: octo server devices · Ctrl+C to stop
     case 'draft': {
       const del = one(a, 'delete')
       if (del) {
-        svc.deleteDraft(Number(del))
+        const draftId = Number(del)
+        if (!a.b.has('confirm')) {
+          const existing = svc.getDraft(draftId)
+          printPreview(a, {
+            preview: 'draft delete',
+            draft_id: draftId,
+            to: addrs(existing.to),
+            subject: existing.subject,
+            confirm: `kito draft --delete ${draftId} --confirm`,
+          })
+          return
+        }
+        svc.deleteDraft(draftId)
         console.log(t('Draft {id} deleted.', { id: del }))
         await drainOps(20_000)
         return
@@ -539,6 +602,27 @@ New code: octo server pair · Device list: octo server devices · Ctrl+C to stop
       if (!id) throw new CliError(t('Give a draft ID'))
       const sendAt = when(one(a, 'at'), '--at')
       const remindAt = when(one(a, 'remind'), '--remind')
+      if (!a.b.has('confirm')) {
+        const existing = svc.getDraft(id)
+        const flags = [
+          one(a, 'at') ? `--at ${JSON.stringify(one(a, 'at'))}` : '',
+          one(a, 'remind') ? `--remind ${JSON.stringify(one(a, 'remind'))}` : '',
+        ].filter(Boolean).join(' ')
+        printPreview(a, {
+          preview: sendAt ? 'schedule send' : 'send',
+          draft_id: id,
+          from: existing.from_email || '',
+          to: addrs(existing.to),
+          cc: addrs(existing.cc),
+          bcc: addrs(existing.bcc),
+          subject: existing.subject,
+          attachments: existing.attachments.map((x) => x.filename),
+          send_at: sendAt ? fmtTime(sendAt) : 'now',
+          remind_at: remindAt ? fmtTime(remindAt) : null,
+          confirm: `kito send ${id}${flags ? ` ${flags}` : ''} --confirm`,
+        })
+        return
+      }
       const d = svc.sendDraft(id, { sendAt, remindAt })
       if (sendAt) {
         const warn = engineRunning() ? '' : '\n' + t('Warning: the app is not running — the message will go out only when you start Kito or `octo daemon`.')
@@ -566,7 +650,20 @@ New code: octo server pair · Device list: octo server devices · Ctrl+C to stop
         case 'archive': case 'done': r = svc.archive(ids); break
         case 'inbox': case 'move-to-inbox': r = svc.moveToInbox(ids); break
         case 'trash': r = svc.trash(ids); break
-        case 'delete-forever': r = svc.deleteForever(ids); break
+        case 'delete-forever': {
+          if (!a.b.has('confirm')) {
+            printPreview(a, {
+              preview: 'delete-forever',
+              threads: ids.map((i) => `t${i}`),
+              count: ids.length,
+              warning: 'Permanent deletion cannot be undone.',
+              confirm: `kito action delete-forever ${ids.map((i) => `t${i}`).join(' ')} --confirm`,
+            })
+            return
+          }
+          r = svc.deleteForever(ids)
+          break
+        }
         case 'spam': r = svc.spam(ids); break
         case 'not-spam': r = svc.notSpam(ids); break
         case 'read': r = svc.markRead(ids, true); break
@@ -650,7 +747,17 @@ New code: octo server pair · Device list: octo server devices · Ctrl+C to stop
         await drainOps(30_000)
         print(a, e, () => t('Created event {id}: {title} · {time}', { id: e.id, title: e.summary, time: fmtTime(e.start) }))
       } else if (sub === 'delete') {
-        await svc.deleteEvent(Number(a._[0]))
+        const evId = Number(a._[0])
+        if (!evId) throw new CliError('kito event delete <ID> [--confirm]')
+        if (!a.b.has('confirm')) {
+          printPreview(a, {
+            preview: 'event delete',
+            event_id: evId,
+            confirm: `kito event delete ${evId} --confirm`,
+          })
+          return
+        }
+        await svc.deleteEvent(evId)
         console.log(t('Event deleted.'))
       } else throw new CliError('octo event create|delete …')
       return
