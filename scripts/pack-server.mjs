@@ -8,7 +8,7 @@ import path from 'node:path'
 
 const root = path.resolve(import.meta.dirname, '..')
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
-for (const f of ['out/cli/octo.js', 'out/renderer/index.html']) {
+for (const f of ['out/cli/kito.js', 'out/renderer/index.html']) {
   if (!fs.existsSync(path.join(root, f))) throw new Error(`Brak ${f} — najpierw npm run build`)
 }
 
@@ -41,7 +41,8 @@ const out = path.join(root, 'dist', `octopus-mail-server-${pkg.version}.tar.gz`)
 fs.mkdirSync(path.dirname(out), { recursive: true })
 fs.rmSync(out, { force: true })
 // relative archive path: Windows bsdtar treats "C:" in -f as a remote host
-const r = spawnSync('tar', ['-czf', path.relative(stage, out), 'octopus-mail-server'], { cwd: stage, stdio: 'inherit' })
+const tarOut = process.platform === 'win32' ? path.relative(stage, out) : out
+const r = spawnSync('tar', ['-czf', tarOut, 'octopus-mail-server'], { cwd: stage, stdio: 'inherit' })
 fs.rmSync(stage, { recursive: true, force: true })
 if (r.status !== 0) throw new Error('tar nie utworzył archiwum')
 console.log(`Serwer → ${path.relative(root, out)} (${(fs.statSync(out).size / 1e6).toFixed(1)} MB)`)

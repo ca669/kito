@@ -6,7 +6,7 @@ on:
 
 jobs:
   test:
-    name: Testy (${{ matrix.os }})
+    name: Tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -25,18 +25,19 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Zależności
+      - name: Install dependencies
         run: npm ci
 
-      - name: Kontrola typów
-        run: |
-          npx tsc --noEmit -p tsconfig.node.json
-          npx tsc --noEmit -p tsconfig.web.json
+      - name: Typecheck
+        run: npm run typecheck
 
-      - name: Build aplikacji i CLI
+      - name: Check i18n translations
+        run: npm run i18n:check
+
+      - name: Build app and CLI
         run: npm run build
 
-      - name: Testowy serwer poczty (GreenMail)
+      - name: Start test mail server (GreenMail)
         shell: bash
         run: |
           node scripts/greenmail.mjs > greenmail.log 2>&1 &
@@ -47,16 +48,16 @@ jobs:
           cat greenmail.log
           exit 1
 
-      - name: Testy silnika poczty
+      - name: Mail engine and home server tests
         run: node scripts/run-tests.mjs
 
-      - name: Testy kalendarza
+      - name: Calendar tests
         run: node --test tests/calendar.test.mjs
 
-      - name: CLI na czystym profilu
+      - name: CLI smoke test on clean profile
         shell: bash
         env:
-          OCTO_HOME: ${{ runner.temp }}/octo-ci
+          OCTO_HOME: ${{ runner.temp }}/kito-ci
           OCTO_SECRETS: memory
         run: |
           node out/cli/kito.js help > /dev/null
@@ -64,7 +65,7 @@ jobs:
           node out/cli/kito.js status
 
   home-server:
-    name: Instalator serwera domowego (Linux + systemd)
+    name: Home server installer (Linux + systemd)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -74,12 +75,12 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Build i archiwum serwera
+      - name: Build server archive
         run: |
           npm ci
           npm run dist:server
 
-      - name: sudo bash install.sh (czysty system)
+      - name: Install on clean system
         run: |
           mkdir -p "$RUNNER_TEMP/srv"
           tar -xzf dist/octopus-mail-server-*.tar.gz -C "$RUNNER_TEMP/srv"
@@ -87,7 +88,7 @@ jobs:
           sudo OCTO_USER="$USER" bash install.sh | tee install.log
           grep -E '[A-Z0-9]{4}-[A-Z0-9]{4}' install.log
 
-      - name: Serwer odpowiada i przeżywa restart
+      - name: Verify server responds and survives restart
         run: |
           curl -fsS http://127.0.0.1:8787/api/info
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8787/api/call)" = 401
@@ -96,7 +97,7 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8787/api/info && break; sleep 1; done
           curl -fsS http://127.0.0.1:8787/api/info
 
-      - name: Aktualizacja i odinstalowanie
+      - name: Verify upgrade and uninstall
         run: |
           cd "$RUNNER_TEMP/srv/octopus-mail-server"
           sudo OCTO_USER="$USER" bash install.sh > /dev/null
@@ -104,6 +105,6 @@ jobs:
           sudo bash install.sh --uninstall
           ! systemctl is-active --quiet octopus-mail
 
-      - name: Log serwera
+      - name: Dump server logs on failure
         if: failure()
         run: sudo journalctl -u octopus-mail -n 100 --no-pager

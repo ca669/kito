@@ -10,7 +10,7 @@ User=@USER@
 Environment=HOME=@HOME@
 Environment=OCTO_SECRETS=server
 Environment=NODE_ENV=production
-ExecStart=@NODE@ @APP@/app/out/cli/octo.js serve --port @PORT@
+ExecStart=@NODE@ @APP@/app/out/cli/kito.js serve --port @PORT@
 Restart=on-failure
 RestartSec=5
 # a little hardening: the server only needs its own data directory

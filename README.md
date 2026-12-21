@@ -11,6 +11,9 @@
 [![Languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Deutsch%20%C2%B7%20Polski-27272a?style=flat-square)](#features)
 [![MCP](https://img.shields.io/badge/AI%20agents-MCP%20%2B%20CLI-27272a?style=flat-square)](#ai-agents-cli-and-mcp)
 
+<br /><br />
+<img src="docs/screenshots/desktop.png" alt="Kito desktop: Smart Inbox and conversation" width="1100" />
+
 </div>
 
 ---
@@ -39,6 +42,10 @@ Kito speaks **English, German, and Polish** (follows your system language automa
 **Calendar & Contacts**
 - **mailbox.org**, iCloud, Fastmail, Nextcloud (CalDAV), Google Calendar, ICS subscriptions, and local calendars; day / week / month / agenda views, invitations with Yes / Maybe / No, and **free slots**.
 - Address book built from your mail plus Google Contacts.
+
+<div align="center">
+<img src="docs/screenshots/calendar.png" alt="Kito calendar: week view" width="900" />
+</div>
 
 **Home Server (instead of a vendor cloud)**
 - `kito serve` on an always-on machine (Raspberry Pi, NAS, old laptop, or Docker) sends scheduled mail and wakes snoozed mail and reminders while your computers are off, with a phone-friendly web UI.

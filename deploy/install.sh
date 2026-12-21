@@ -44,7 +44,7 @@ case "$(uname -m)" in
   *) die "nieobsługiwany procesor: $(uname -m)" ;;
 esac
 
-[ -f "$SRC/out/cli/octo.js" ] || die "brak plików programu obok instalatora (out/cli/octo.js). Rozpakuj całe archiwum octopus-mail-server-*.tar.gz."
+[ -f "$SRC/out/cli/kito.js" ] || die "brak plików programu obok instalatora (out/cli/kito.js). Rozpakuj całe archiwum octopus-mail-server-*.tar.gz."
 
 missing=""
 for pair in curl:curl xz:xz-utils sha256sum:coreutils tar:tar; do
@@ -94,7 +94,7 @@ cat >/usr/local/bin/octo <<SH
 #!/bin/sh
 # Octopus Mail CLI (serwer domowy). Te same konta co usługa octopus-mail.
 export OCTO_SECRETS=server
-exec "$NODE" "$APP/app/out/cli/octo.js" "\$@"
+exec "$NODE" "$APP/app/out/cli/kito.js" "\$@"
 SH
 chmod 755 /usr/local/bin/octo
 

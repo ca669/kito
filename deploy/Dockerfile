@@ -19,10 +19,11 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY --from=build /src/out/cli ./out/cli
 COPY --from=build /src/out/renderer ./out/renderer
-RUN printf '#!/bin/sh\nexec node /app/out/cli/octo.js "$@"\n' > /usr/local/bin/octo && chmod 755 /usr/local/bin/octo \
+RUN printf '#!/bin/sh\nexec node /app/out/cli/kito.js "$@"\n' > /usr/local/bin/kito && chmod 755 /usr/local/bin/kito \
+ && ln -sf /usr/local/bin/kito /usr/local/bin/octo \
   && mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
 EXPOSE 8787
 HEALTHCHECK --interval=60s --timeout=5s CMD node -e "fetch('http://127.0.0.1:8787/api/info').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["node", "/app/out/cli/octo.js", "serve", "--port", "8787"]
+CMD ["node", "/app/out/cli/kito.js", "serve", "--port", "8787"]

@@ -17,16 +17,25 @@ afterEach(() => initLang('en', 'en-GB'))
 describe('t() and tp()', () => {
   it('returns English in the English UI', () => {
     setLang('en')
-    assert.equal(t('Open Octopus Mail'), 'Open Octopus Mail')
-    assert.equal(t('Octopus Mail — {n} unread', { n: 3 }), 'Octopus Mail — 3 unread')
+    assert.equal(t('Open Kito'), 'Open Kito')
+    assert.equal(t('Kito — {n} unread', { n: 3 }), 'Kito — 3 unread')
     assert.equal(t('No such key {x} {y}', { x: 1 }), 'No such key 1 {y}')
   })
 
   it('returns Polish in the Polish UI and falls back to English', () => {
     setLang('pl')
-    assert.equal(t('Open Octopus Mail'), 'Otwórz Octopus Mail')
-    assert.equal(t('Octopus Mail — {n} unread', { n: 3 }), 'Octopus Mail — nieprzeczytane: 3')
+    assert.equal(t('Open Kito'), 'Otwórz Kito')
+    assert.equal(t('Kito — {n} unread', { n: 3 }), 'Kito — nieprzeczytane: 3')
     assert.equal(t("Can't connect to {url}: {error}", { url: 'http://x', error: 'timeout' }), 'Nie mogę połączyć się z http://x: timeout')
+    assert.equal(t('Not translated yet'), 'Not translated yet')
+  })
+
+  it('returns German in the German UI and falls back to English', () => {
+    setLang('de')
+    assert.equal(t('Open Kito'), 'Kito öffnen')
+    assert.equal(t('Kito — {n} unread', { n: 3 }), 'Kito — 3 ungelesen')
+    assert.equal(tp(1, '{n} new message', '{n} new messages'), '1 neue Nachricht')
+    assert.equal(tp(3, '{n} new message', '{n} new messages'), '3 neue Nachrichten')
     assert.equal(t('Not translated yet'), 'Not translated yet')
   })
 
@@ -55,8 +64,10 @@ describe('language detection', () => {
   it('maps system locales to the UI language', () => {
     assert.equal(detectLang('pl-PL'), 'pl')
     assert.equal(detectLang('pl'), 'pl')
+    assert.equal(detectLang('de-DE'), 'de')
+    assert.equal(detectLang('de-AT'), 'de')
     assert.equal(detectLang('en-US'), 'en')
-    assert.equal(detectLang('de-DE'), 'en')
+    assert.equal(detectLang('fr-FR'), 'en')
     assert.equal(detectLang(''), 'en')
     assert.equal(detectLang(undefined), 'en')
   })
@@ -64,6 +75,8 @@ describe('language detection', () => {
   it('follows the setting, then the system locale', () => {
     assert.equal(initLang('auto', 'pl-PL'), 'pl')
     assert.equal(dateLocale(), 'pl-PL')
+    assert.equal(initLang('auto', 'de-DE'), 'de')
+    assert.equal(dateLocale(), 'de-DE')
     assert.equal(initLang('auto', 'en-US'), 'en')
     assert.equal(dateLocale(), 'en-US')
     assert.equal(initLang('pl', 'en-US'), 'pl')
@@ -75,8 +88,9 @@ describe('language detection', () => {
     assert.equal(langFromAcceptLanguage('pl-PL,pl;q=0.9,en-US;q=0.8,en;q=0.7'), 'pl')
     assert.equal(langFromAcceptLanguage('en-US,en;q=0.9,pl;q=0.8'), 'en')
     assert.equal(langFromAcceptLanguage('en;q=0.5, pl;q=0.9'), 'pl')
-    assert.equal(langFromAcceptLanguage('de-DE,de;q=0.9,pl;q=0.8,en;q=0.5'), 'pl')
-    assert.equal(langFromAcceptLanguage('de-DE,de;q=0.9'), 'en')
+    assert.equal(langFromAcceptLanguage('de-DE,de;q=0.9,pl;q=0.8,en;q=0.5'), 'de')
+    assert.equal(langFromAcceptLanguage('fr-FR,fr;q=0.9,pl;q=0.8,en;q=0.5'), 'pl')
+    assert.equal(langFromAcceptLanguage('fr-FR,fr;q=0.9'), 'en')
     assert.equal(langFromAcceptLanguage('pl;q=0,en'), 'en')
     assert.equal(langFromAcceptLanguage('*'), 'en')
     assert.equal(langFromAcceptLanguage(''), 'en')
