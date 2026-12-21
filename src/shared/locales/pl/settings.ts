@@ -242,6 +242,11 @@ const dict: Dictionary = {
     'Applies to the `octo` CLI and the MCP server (Claude Code, Claude Desktop). It can only be changed here — an agent cannot raise its own permissions.':
       'Dotyczy CLI `octo` i serwera MCP (Claude Code, Claude Desktop). Zmienić go można tylko tutaj — agent nie podniesie sobie uprawnień.',
     'Connect to Claude Code': 'Podłącz do Claude Code',
+    'MCP server (Claude Desktop & Claude Code)': 'Serwer MCP (Claude Desktop i Claude Code)',
+    'Claude Desktop has no terminal for CLI skills — connect it via MCP in claude_desktop_config.json. Claude Code can use either the CLI skill above or MCP.':
+      'Aplikacja Claude Desktop nie ma terminala dla skilli CLI — podłącz ją przez MCP w claude_desktop_config.json. Claude Code może używać skilla CLI powyżej albo MCP.',
+    'Claude Desktop (claude_desktop_config.json)': 'Claude Desktop (claude_desktop_config.json)',
+    'Claude Code (optional MCP via terminal)': 'Claude Code (opcjonalnie MCP z terminala)',
     'Once, in a terminal. Claude can then read and triage your mail and (if you allow it) send mail and manage your calendar.':
       'Jednorazowo, w terminalu. Potem Claude może czytać, porządkować i (jeśli pozwolisz) wysyłać pocztę oraz zarządzać kalendarzem.',
     'Copy': 'Kopiuj',

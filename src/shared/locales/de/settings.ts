@@ -244,6 +244,11 @@ export default {
     'Applies to the `octo` CLI and the MCP server (Claude Code, Claude Desktop). It can only be changed here — an agent cannot raise its own permissions.':
       'Gilt für die `octo`-CLI und den MCP-Server (Claude Code, Claude Desktop). Kann nur hier geändert werden — ein Agent kann seine Rechte nicht selbst erweitern.',
     'Connect to Claude Code': 'Mit Claude Code verbinden',
+    'MCP server (Claude Desktop & Claude Code)': 'MCP-Server (Claude Desktop & Claude Code)',
+    'Claude Desktop has no terminal for CLI skills — connect it via MCP in claude_desktop_config.json. Claude Code can use either the CLI skill above or MCP.':
+      'Die Claude Desktop App hat kein Terminal für CLI-Skills — verbinde sie über MCP in der claude_desktop_config.json. Claude Code kann entweder den CLI-Skill oben oder MCP nutzen.',
+    'Claude Desktop (claude_desktop_config.json)': 'Claude Desktop App (claude_desktop_config.json)',
+    'Claude Code (optional MCP via terminal)': 'Claude Code (optional MCP über Terminal)',
     'Once, in a terminal. Claude can then read and triage your mail and (if you allow it) send mail and manage your calendar.':
       'Einmalig im Terminal. Danach kann Claude deine E-Mails lesen, sortieren und (wenn du es erlaubst) E-Mails senden sowie deinen Kalender verwalten.',
     'Copy': 'Kopieren',

@@ -617,6 +617,19 @@ function AgentsTab() {
   }, [])
   const kitoCmd = cli ? (cli.packaged ? `"${cli.script}"` : `node "${cli.script}"`) : 'kito'
   const mcpCmd = cli ? `claude mcp add kito --scope user -- ${kitoCmd} mcp` : ''
+  const desktopCfg = cli
+    ? JSON.stringify(
+        {
+          mcpServers: {
+            kito: cli.packaged
+              ? { command: cli.script, args: ['mcp'] }
+              : { command: 'node', args: [cli.script, 'mcp'] },
+          },
+        },
+        null,
+        2,
+      )
+    : ''
   const copy = (text: string) =>
     void copyText(text).then(
       () => toast({ level: 'success', message: t('Copied') }),
@@ -675,7 +688,16 @@ function AgentsTab() {
           ))}
         </Section>
       )}
-      <Section title={t('Connect to Claude Code')} hint={t('Once, in a terminal. Claude can then read and triage your mail and (if you allow it) send mail and manage your calendar.')}>
+      <Section
+        title={t('MCP server (Claude Desktop & Claude Code)')}
+        hint={t('Claude Desktop has no terminal for CLI skills — connect it via MCP in claude_desktop_config.json. Claude Code can use either the CLI skill above or MCP.')}
+      >
+        <div className="py-1 text-[12px] font-medium text-muted">{t('Claude Desktop (claude_desktop_config.json)')}</div>
+        <div className="flex items-start gap-2 py-1">
+          <pre className="selectable flex-1 overflow-x-auto rounded-lg bg-surface-2 px-2.5 py-2 text-[11.5px] leading-relaxed">{desktopCfg}</pre>
+          <IconButton title={t('Copy')} onClick={() => copy(desktopCfg)}><Copy size={14} /></IconButton>
+        </div>
+        <div className="pt-2 text-[12px] font-medium text-muted">{t('Claude Code (optional MCP via terminal)')}</div>
         <div className="flex items-center gap-2 py-1">
           <code className="selectable flex-1 break-all rounded-lg bg-surface-2 px-2 py-1.5 text-[12px]">{mcpCmd}</code>
           <IconButton title={t('Copy')} onClick={() => copy(mcpCmd)}><Copy size={14} /></IconButton>

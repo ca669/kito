@@ -37,6 +37,12 @@ jobs:
       - name: Build app and CLI
         run: npm run build
 
+      - name: Cache GreenMail jar
+        uses: actions/cache@v4
+        with:
+          path: tools/greenmail
+          key: greenmail-2.1.14
+
       - name: Start test mail server (GreenMail)
         shell: bash
         run: |
