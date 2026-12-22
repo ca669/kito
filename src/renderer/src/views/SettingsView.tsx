@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify'
 import {
   Bell, Bot, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, KeyRound, Lock, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
 } from 'lucide-react'
@@ -473,7 +474,12 @@ function SignaturesTab() {
             <Field label={t('Name')}><input className={inputCls} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
             <Field label={t('Content (text or HTML)')}><textarea className={cx(inputCls, 'h-40 py-2 font-mono text-[12.5px]')} value={edit.html} onChange={(e) => setEdit({ ...edit, html: e.target.value })} /></Field>
             <div className="mt-2 text-[12px] text-muted">{t('Preview:')}</div>
-            <div className="mt-1 rounded-lg border border-line bg-white p-3 text-[13px] text-black" dangerouslySetInnerHTML={{ __html: /<[a-z][\s\S]*>/i.test(edit.html) ? edit.html : edit.html.replace(/</g, '&lt;').replace(/\n/g, '<br>') }} />
+            <div
+              className="mt-1 rounded-lg border border-line bg-white p-3 text-[13px] text-black"
+              dangerouslySetInnerHTML={{
+                __html: DOMPurify.sanitize(/<[a-z][\s\S]*>/i.test(edit.html) ? edit.html : edit.html.replace(/</g, '&lt;').replace(/\n/g, '<br>')),
+              }}
+            />
           </div>
         )}
       </Modal>

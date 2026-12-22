@@ -189,7 +189,7 @@ function send(channel: string, payload: unknown): void {
 }
 
 function openDeepLink(link: string): void {
-  const m = link.match(/^octopus-mail:\/\/(draft|thread|message)\/(\d+)/)
+  const m = link.match(/^(?:kito-mail|octopus-mail):\/\/(draft|thread|message)\/(\d+)/)
   if (m) send('deep-link', { kind: m[1], id: Number(m[2]) })
 }
 
@@ -510,7 +510,7 @@ function buildTrayMenu(): void {
         send('command', 'calendar')
       },
     })
-    if (ev.conference_url) {
+    if (ev.conference_url && /^https?:\/\//i.test(ev.conference_url)) {
       const url = ev.conference_url
       items.push({
         label: t('Join meeting'),
