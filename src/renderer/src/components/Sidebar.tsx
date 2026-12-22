@@ -1,9 +1,9 @@
 import {
-  AlarmClock, Archive, Ban, Bell, BookmarkPlus, CalendarDays, ChevronDown, ChevronRight, Clock, Contact, FileEdit, Folder as FolderIcon,
-  Inbox, Newspaper, Pin, RefreshCw, Search, Send, Settings, ShieldQuestion, Sparkles, Trash2, TriangleAlert, Users, Coffee,
+  AlarmClock, Archive, Ban, Bell, CalendarDays, ChevronDown, ChevronRight, Clock, Contact, FileEdit, Folder as FolderIcon,
+  Inbox, Newspaper, Pin, Plus, RefreshCw, Search, Send, Settings, ShieldQuestion, Sparkles, Trash2, TriangleAlert, Users, Coffee,
 } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
-import type { Folder, MailboxRef } from '../../../shared/types'
+import type { Account, Folder, MailboxRef } from '../../../shared/types'
 import logo from '../assets/logo.svg'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
@@ -15,10 +15,10 @@ function sameRef(a: MailboxRef, b: MailboxRef): boolean {
 }
 
 function Item({
-  icon, label, count, refTo, accountFilter = null, onClick, active, dim, color, onContext,
+  icon, label, count, refTo, accountFilter = null, onClick, active, dim, color, onContext, compact,
 }: {
   icon: ReactNode; label: string; count?: number; refTo?: MailboxRef; accountFilter?: number | null; onClick?: () => void
-  active?: boolean; dim?: boolean; color?: string; onContext?: (e: React.MouseEvent) => void
+  active?: boolean; dim?: boolean; color?: string; onContext?: (e: React.MouseEvent) => void; compact?: boolean
 }) {
   const { mailbox, accountFilter: af, view, setMailbox } = useStore()
   const isActive = active ?? (view === 'mail' && !!refTo && sameRef(mailbox, refTo) && af === accountFilter)
@@ -27,7 +27,8 @@ function Item({
       onClick={() => (onClick ? onClick() : refTo && setMailbox(refTo, accountFilter))}
       onContextMenu={onContext}
       className={cx(
-        'group flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors',
+        'group flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left transition-colors',
+        compact ? 'h-7 text-[13px]' : 'h-8 text-[13.5px]',
         isActive ? 'bg-accent-soft font-medium text-accent' : 'text-fg hover:bg-hover',
         dim && !isActive && 'text-muted',
       )}
@@ -36,40 +37,45 @@ function Item({
         {icon}
       </span>
       <span className="flex-1 truncate">{label}</span>
-      {!!count && <span className={cx('text-[12px] tabular-nums', isActive ? 'text-accent' : 'text-muted')}>{count > 999 ? '999+' : count}</span>}
+      {!!count && <span className={cx('text-[11.5px] tabular-nums', isActive ? 'text-accent' : 'text-muted')}>{count > 999 ? '999+' : count}</span>}
     </button>
   )
 }
 
+function readOpenState(storageKey: string | undefined, fallback: boolean): boolean {
+  if (!storageKey) return fallback
+  try {
+    const saved = localStorage.getItem(storageKey)
+    if (saved === '0') return false
+    if (saved === '1') return true
+  } catch {
+    /* ignore */
+  }
+  return fallback
+}
+
+function writeOpenState(storageKey: string | undefined, open: boolean): void {
+  if (!storageKey) return
+  try {
+    localStorage.setItem(storageKey, open ? '1' : '0')
+  } catch {
+    /* ignore */
+  }
+}
+
 function Section({ title, children, defaultOpen = true, right, storageKey, first }: { title: string; children: ReactNode; defaultOpen?: boolean; right?: ReactNode; storageKey?: string; first?: boolean }) {
-  const [open, setOpen] = useState(() => {
-    if (!storageKey) return defaultOpen
-    try {
-      const saved = localStorage.getItem(storageKey)
-      if (saved === '0') return false
-      if (saved === '1') return true
-    } catch {
-      /* ignore */
-    }
-    return defaultOpen
-  })
+  const [open, setOpen] = useState(() => readOpenState(storageKey, defaultOpen))
   const toggle = () => {
     const next = !open
     setOpen(next)
-    if (storageKey) {
-      try {
-        localStorage.setItem(storageKey, next ? '1' : '0')
-      } catch {
-        /* ignore */
-      }
-    }
+    writeOpenState(storageKey, next)
   }
   return (
-    <div className={first ? 'mt-1' : 'mt-3'}>
-      <div className="group flex items-center px-2.5 pb-1">
-        <button onClick={toggle} className="flex flex-1 items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-faint hover:text-muted">
-          {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-          {title}
+    <div className={first ? 'mt-1' : 'mt-3.5'}>
+      <div className="group flex items-center px-2 pb-1">
+        <button onClick={toggle} className="flex flex-1 items-center gap-1 text-[12px] font-medium text-muted hover:text-fg">
+          {open ? <ChevronDown size={12} className="text-faint" /> : <ChevronRight size={12} className="text-faint" />}
+          <span>{title}</span>
         </button>
         {right}
       </div>
@@ -79,26 +85,33 @@ function Section({ title, children, defaultOpen = true, right, storageKey, first
 }
 
 const ROLE_ICON: Record<string, ReactNode> = {
-  inbox: <Inbox size={15} />, sent: <Send size={15} />, drafts: <FileEdit size={15} />, archive: <Archive size={15} />,
-  all: <Archive size={15} />, trash: <Trash2 size={15} />, junk: <TriangleAlert size={15} />, blocked: <Ban size={15} />,
-  flagged: <Pin size={15} />, important: <Bell size={15} />,
+  inbox: <Inbox size={14} />, sent: <Send size={14} />, drafts: <FileEdit size={14} />, archive: <Archive size={14} />,
+  all: <Archive size={14} />, trash: <Trash2 size={14} />, junk: <TriangleAlert size={14} />, blocked: <Ban size={14} />,
+  flagged: <Pin size={14} />, important: <Bell size={14} />,
 }
 const ROLE_LABEL: Record<string, string> = {
   inbox: t('Inbox'), sent: t('Sent'), drafts: t('Drafts'), archive: t('Archive'), all: t('All mail'), trash: t('Trash'),
   junk: t('Spam'), blocked: t('Blocked'), flagged: t('Flagged'), important: t('Important'),
 }
+const PRIMARY_ROLES = new Set(['inbox', 'flagged', 'drafts', 'sent', 'archive'])
 
-function AccountFolders({ accountId, folders }: { accountId: number; folders: Folder[] }) {
-  const counts = useStore((s) => s.counts)
+function AccountFolders({ folders }: { folders: Folder[] }) {
+  const { counts, mailbox, view, toast } = useStore()
   const [menu, setMenu] = useState<{ x: number; y: number; folder: Folder } | null>(null)
-  const toast = useStore((s) => s.toast)
+  const [showMore, setShowMore] = useState(false)
   const sorted = useMemo(() => {
     const roleOrder = ['inbox', 'flagged', 'drafts', 'sent', 'archive', 'all', 'junk', 'blocked', 'trash']
     const sys = folders.filter((f) => f.role && f.role !== 'important').sort((a, b) => roleOrder.indexOf(a.role!) - roleOrder.indexOf(b.role!))
+    const primary = sys.filter((f) => PRIMARY_ROLES.has(f.role!))
+    const secondary = sys.filter((f) => !PRIMARY_ROLES.has(f.role!))
     const user = folders.filter((f) => !f.role && f.path !== '[Gmail]').sort((a, b) => a.path.localeCompare(b.path, dateLocale()))
-    return { sys, user }
+    return { primary, secondary, user }
   }, [folders])
   const depth = (f: Folder) => (f.delimiter ? f.path.split(f.delimiter).length - 1 : 0)
+  const moreFolders = [...sorted.secondary, ...sorted.user]
+  const moreHasActive = view === 'mail' && mailbox.kind === 'folder' && moreFolders.some((f) => f.id === mailbox.folderId)
+  const moreOpen = showMore || moreHasActive
+
   const items: MenuItem[] = menu
     ? [
         { label: t('Sync now'), icon: <RefreshCw size={14} />, onClick: () => void api.syncFolder(menu.folder.id) },
@@ -120,25 +133,154 @@ function AccountFolders({ accountId, folders }: { accountId: number; folders: Fo
         },
       ]
     : []
+
   return (
-    <div>
-      {sorted.sys.map((f) => (
-        <Item key={f.id} icon={ROLE_ICON[f.role!] || <FolderIcon size={15} />} label={ROLE_LABEL[f.role!] || f.name} count={f.role === 'inbox' || f.role === 'junk' ? counts?.folders[f.id] : undefined} refTo={{ kind: 'folder', folderId: f.id }} onContext={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, folder: f }))} dim />
+    <div className="ml-3.5 mt-0.5 border-l border-line/70 pl-1.5">
+      {sorted.primary.map((f) => (
+        <Item
+          key={f.id}
+          compact
+          icon={ROLE_ICON[f.role!] || <FolderIcon size={14} />}
+          label={ROLE_LABEL[f.role!] || f.name}
+          count={f.role === 'inbox' ? counts?.folders[f.id] : undefined}
+          refTo={{ kind: 'folder', folderId: f.id }}
+          onContext={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, folder: f }))}
+        />
       ))}
-      {sorted.user.map((f) => (
-        <div key={f.id} style={{ paddingLeft: Math.min(depth(f), 4) * 12 }}>
-          <Item icon={<FolderIcon size={15} />} label={f.name} count={counts?.folders[f.id]} refTo={{ kind: 'folder', folderId: f.id }} onContext={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, folder: f }))} dim />
-        </div>
-      ))}
+      {moreFolders.length > 0 && (
+        <>
+          <button
+            type="button"
+            onClick={() => setShowMore((v) => !v)}
+            className="flex h-7 w-full items-center gap-2 rounded-lg px-2.5 text-left text-[12px] text-faint transition-colors hover:bg-hover hover:text-muted"
+          >
+            {moreOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+            <span>{moreOpen ? t('Less') : t('More')}</span>
+          </button>
+          {moreOpen && (
+            <>
+              {sorted.secondary.map((f) => (
+                <Item
+                  key={f.id}
+                  compact
+                  dim
+                  icon={ROLE_ICON[f.role!] || <FolderIcon size={14} />}
+                  label={ROLE_LABEL[f.role!] || f.name}
+                  count={f.role === 'junk' ? counts?.folders[f.id] : undefined}
+                  refTo={{ kind: 'folder', folderId: f.id }}
+                  onContext={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, folder: f }))}
+                />
+              ))}
+              {sorted.user.map((f) => (
+                <div key={f.id} style={{ paddingLeft: Math.min(depth(f), 4) * 10 }}>
+                  <Item
+                    compact
+                    dim
+                    icon={<FolderIcon size={14} />}
+                    label={f.name}
+                    count={counts?.folders[f.id]}
+                    refTo={{ kind: 'folder', folderId: f.id }}
+                    onContext={(e) => (e.preventDefault(), setMenu({ x: e.clientX, y: e.clientY, folder: f }))}
+                  />
+                </div>
+              ))}
+            </>
+          )}
+        </>
+      )}
       <Menu items={items} anchor={menu ? { x: menu.x, y: menu.y } : null} onClose={() => setMenu(null)} />
-      {accountId === -1 && null}
+    </div>
+  )
+}
+
+function AccountBlock({ account, folders, defaultOpen }: { account: Account; folders: Folder[]; defaultOpen: boolean }) {
+  const { counts, sync, mailbox, view, setMailbox, toast } = useStore()
+  const storageKey = `octo.acc.${account.id}`
+  const [open, setOpen] = useState(() => readOpenState(storageKey, defaultOpen))
+  const inbox = useMemo(() => folders.find((f) => f.role === 'inbox'), [folders])
+  const unread = inbox ? counts?.folders[inbox.id] : undefined
+  const st = sync[account.id]
+  const title = account.label?.trim() || (account.name && account.name !== account.email.split('@')[0] ? account.name : account.email)
+  const isInboxActive = !open && view === 'mail' && mailbox.kind === 'folder' && !!inbox && mailbox.folderId === inbox.id
+
+  const toggle = () => {
+    const next = !open
+    setOpen(next)
+    writeOpenState(storageKey, next)
+  }
+
+  const openInbox = () => {
+    if (inbox) {
+      setMailbox({ kind: 'folder', folderId: inbox.id }, null)
+    } else {
+      toggle()
+    }
+  }
+
+  const createFolder = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const name = await askText(t('New folder in {account}', { account: account.email }), '', t('Folder name'))
+    if (name) {
+      void api.createFolder(account.id, name).catch((err) => toast({ level: 'error', message: String(err) }))
+    }
+  }
+
+  return (
+    <div className="mt-0.5">
+      <div
+        className={cx(
+          'group flex h-8 items-center gap-1 rounded-lg px-1.5 transition-colors',
+          isInboxActive ? 'bg-accent-soft text-accent' : 'text-fg hover:bg-hover',
+        )}
+      >
+        <button
+          type="button"
+          onClick={toggle}
+          title={open ? t('Collapse') : t('Expand')}
+          className="flex h-6 w-5 shrink-0 items-center justify-center rounded text-faint hover:text-fg"
+        >
+          {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+        </button>
+        <button
+          type="button"
+          onClick={openInbox}
+          title={account.email}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+        >
+          <span
+            className="h-2.5 w-2.5 shrink-0 rounded-full"
+            style={{ background: account.color || 'var(--accent)' }}
+          />
+          <span className={cx('truncate text-[13.5px]', isInboxActive || unread ? 'font-medium' : 'font-normal')}>
+            {title}
+          </span>
+        </button>
+        {st?.state === 'error' && (
+          <span title={st.error || ''} className="shrink-0">
+            <TriangleAlert size={12} className="text-danger" />
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={createFolder}
+          title={t('New folder…')}
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted opacity-0 transition-opacity hover:bg-surface-2 hover:text-fg group-hover:opacity-100"
+        >
+          <Plus size={13} />
+        </button>
+        {!!unread && (
+          <span className={cx('shrink-0 pr-1 text-[11.5px] tabular-nums', isInboxActive ? 'font-medium text-accent' : 'text-muted')}>
+            {unread > 999 ? '999+' : unread}
+          </span>
+        )}
+      </div>
+      {open && <AccountFolders folders={folders} />}
     </div>
   )
 }
 
 export default function Sidebar() {
-  const { accounts, folders, counts, smartFolders, settings, sync, view, setView, toast, server } = useStore()
-  const [openAcc, setOpenAcc] = useState<Record<number, boolean>>({})
+  const { accounts, folders, counts, smartFolders, settings, sync, view, setView, server } = useStore()
   const syncing = Object.values(sync).some((s) => s.state === 'syncing' || s.state === 'connecting')
   const errors = Object.values(sync).filter((s) => s.state === 'error')
   const c = counts
@@ -146,8 +288,8 @@ export default function Sidebar() {
   return (
     <aside className="flex h-full w-[248px] shrink-0 flex-col border-r border-line bg-panel">
       <div className="flex items-center gap-2 px-3 pb-2 pt-3">
-        <img src={logo} alt="" className="h-8 w-8" draggable={false} />
-        <div className="flex-1 font-semibold tracking-tight">Kito</div>
+        <img src={logo} alt="" className="h-7 w-7" draggable={false} />
+        <div className="flex-1 text-[14.5px] font-semibold tracking-tight">Kito</div>
         <IconButton title={t('Sync now')} onClick={() => void api.syncNow().catch(() => undefined)}>
           {syncing ? <Spinner /> : <RefreshCw size={15} />}
         </IconButton>
@@ -160,14 +302,14 @@ export default function Sidebar() {
             storageKey="octo.section.unified"
             defaultOpen={true}
             first
-            right={c?.inboxUnread ? <span className="text-[11.5px] tabular-nums text-muted">{c.inboxUnread > 999 ? '999+' : c.inboxUnread}</span> : undefined}
+            right={c?.inboxUnread ? <span className="pr-1 text-[11.5px] tabular-nums text-muted">{c.inboxUnread > 999 ? '999+' : c.inboxUnread}</span> : undefined}
           >
             <Item icon={<Inbox size={15} />} label={settings?.smartInbox === false ? t('Inbox') : t('Smart Inbox')} count={c?.inboxUnread} refTo={{ kind: 'smart' }} />
             {settings?.smartInbox !== false && (
-              <div className="ml-3 border-l border-line pl-1.5">
-                <Item icon={<Users size={14} />} label={t('People')} count={c?.categories.people} refTo={{ kind: 'category', category: 'people' }} color="var(--people)" dim />
-                <Item icon={<Bell size={14} />} label={t('Notifications')} count={c?.categories.notification} refTo={{ kind: 'category', category: 'notification' }} color="var(--notification)" dim />
-                <Item icon={<Newspaper size={14} />} label={t('Newsletters')} count={c?.categories.newsletter} refTo={{ kind: 'category', category: 'newsletter' }} color="var(--newsletter)" dim />
+              <div className="ml-3 border-l border-line/70 pl-1.5">
+                <Item compact icon={<Users size={14} />} label={t('People')} count={c?.categories.people} refTo={{ kind: 'category', category: 'people' }} color="var(--people)" dim />
+                <Item compact icon={<Bell size={14} />} label={t('Notifications')} count={c?.categories.notification} refTo={{ kind: 'category', category: 'notification' }} color="var(--notification)" dim />
+                <Item compact icon={<Newspaper size={14} />} label={t('Newsletters')} count={c?.categories.newsletter} refTo={{ kind: 'category', category: 'newsletter' }} color="var(--newsletter)" dim />
               </div>
             )}
             {!!c?.newsenders && <Item icon={<ShieldQuestion size={15} />} label={t('New senders')} count={c.newsenders} refTo={{ kind: 'newsenders' }} color="var(--warning)" />}
@@ -189,6 +331,7 @@ export default function Sidebar() {
             {smartFolders.map((sf) => (
               <Item
                 key={sf.id}
+                compact
                 icon={<Search size={14} />}
                 label={sf.name}
                 refTo={{ kind: 'smartfolder', id: sf.id }}
@@ -201,38 +344,19 @@ export default function Sidebar() {
           </Section>
         )}
 
-        {accounts.map((a) => {
-          const st = sync[a.id]
-          const isOpen = openAcc[a.id] ?? accounts.length <= 2
-          return (
-            <Section
-              key={a.id}
-              title={a.label?.trim() || (a.name && a.name !== a.email.split('@')[0] ? a.name : a.email)}
-              defaultOpen={isOpen}
-              right={
-                <span className="flex items-center gap-1">
-                  {st?.state === 'error' && <span title={st.error || ''}><TriangleAlert size={12} className="text-danger" /></span>}
-                  <span className="h-2 w-2 rounded-full" style={{ background: a.color || 'var(--accent)' }} title={a.email} />
-                </span>
-              }
-            >
-              <div onClick={() => setOpenAcc({ ...openAcc, [a.id]: true })}>
-                <div className="truncate px-2.5 pb-1 text-[11.5px] text-faint">{a.email}</div>
-                <AccountFolders accountId={a.id} folders={folders.filter((f) => f.account_id === a.id)} />
-                <Item
-                  icon={<BookmarkPlus size={14} />}
-                  label={t('New folder…')}
-                  dim
-                  onClick={async () => {
-                    const name = await askText(t('New folder in {account}', { account: a.email }), '', t('Folder name'))
-                    if (name) void api.createFolder(a.id, name).catch((e) => toast({ level: 'error', message: String(e) }))
-                  }}
-                  active={false}
-                />
-              </div>
-            </Section>
-          )
-        })}
+        {accounts.length > 0 && (
+          <div className={settings?.unifiedInbox === false && smartFolders.length === 0 ? 'mt-1' : 'mt-3.5'}>
+            <div className="px-2 pb-1 text-[12px] font-medium text-muted">{t('Accounts')}</div>
+            {accounts.map((a) => (
+              <AccountBlock
+                key={a.id}
+                account={a}
+                folders={folders.filter((f) => f.account_id === a.id)}
+                defaultOpen={accounts.length === 1}
+              />
+            ))}
+          </div>
+        )}
       </nav>
 
       <div className="border-t border-line px-2 py-2">

@@ -32,6 +32,8 @@ export default {
     'Settings': 'Einstellungen',
     'Smart folders': 'Intelligente Ordner',
     'Smart folder': 'Intelligenter Ordner',
+    'Less': 'Weniger',
+    'Collapse': 'Einklappen',
 
     // mailboxes and folder roles
     'Inbox': 'Posteingang',
