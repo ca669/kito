@@ -393,7 +393,7 @@ export interface AppSettings {
     claudeModel: string
     smartCategorize: boolean
     autoSummaries: boolean
-    replyLanguage: 'auto' | 'pl' | 'en'
+    replyLanguage: 'auto' | 'de' | 'en' | 'pl'
     persona: string
   }
   snoozeMorningHour: number

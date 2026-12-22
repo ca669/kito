@@ -24,9 +24,16 @@ ${extra}`
 /** Language of text the user sends (replies, quick replies, new mail): the "Reply language" setting. */
 function languageRule(): string {
   const l = getSettings().ai.replyLanguage
-  if (l === 'pl') return 'Write in Polish.'
-  if (l === 'en') return 'Write in English.'
-  return 'Write in the language the conversation is in (usually Polish or English).'
+  if (l === 'de') {
+    return 'Write in German.'
+  }
+  if (l === 'pl') {
+    return 'Write in Polish.'
+  }
+  if (l === 'en') {
+    return 'Write in English.'
+  }
+  return 'Write in the language the conversation is in.'
 }
 
 /** Language of text only the user reads (summaries, answers): the UI language. */

@@ -272,8 +272,9 @@ export const inputCls =
   'h-9 w-full rounded-lg border border-line bg-surface px-3 text-[13.5px] text-fg outline-none placeholder:text-faint focus:border-accent'
 
 export function Select<T extends string>({ value, onChange, options, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; className?: string }) {
+  const base = className && /\bw-/.test(className) ? inputCls.replace(/\bw-full\b/, '') : inputCls
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value as T)} className={cx(inputCls, 'pr-8', className)}>
+    <select value={value} onChange={(e) => onChange(e.target.value as T)} className={cx(base, 'pr-8', className)}>
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}

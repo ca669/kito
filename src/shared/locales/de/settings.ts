@@ -39,6 +39,11 @@ export default {
     'OAuth sign-in (optional)': 'OAuth-Anmeldung (optional)',
     'Your own Google/Microsoft app IDs for signing in without a password and for Google Calendar access.':
       'Eigene Google-/Microsoft-App-IDs für die Anmeldung ohne Passwort und den Zugriff auf Google Kalender.',
+    'Gmail OAuth sign-in & Google Calendar access': 'Gmail-OAuth-Anmeldung & Google-Kalender-Zugriff',
+    'Outlook & Microsoft 365 OAuth sign-in': 'Outlook- & Microsoft-365-OAuth-Anmeldung',
+    'Configured': 'Eingerichtet',
+    'Not set': 'Nicht eingerichtet',
+    'Clear': 'Zurücksetzen',
     'Saved': 'Gespeichert',
     'Save': 'Speichern',
     'Account {email}': 'Konto {email}',
@@ -422,6 +427,25 @@ export default {
     'The agent connects to the server over SSH, e.g.: {cmd}': 'Der Agent verbindet sich per SSH mit dem Server, z. B.: {cmd}',
 
     // keyboard shortcuts
+    'Navigation': 'Navigation',
+    'Actions': 'Aktionen',
+    'Compose & general': 'Verfassen & Allgemein',
+    'Comfortable': 'Komfortabel',
+    'Launch when macOS starts': 'Beim Start von macOS starten',
+    'Launch at system startup': 'Beim Systemstart starten',
+    'Undo send window': 'Senden-rückgängig-Zeitfenster',
+    'Local, free, private': 'Lokal, kostenlos, privat',
+    'Anthropic API': 'Anthropic-API',
+    'Disable AI features': 'KI-Funktionen deaktivieren',
+    'Online': 'Online',
+    'Offline': 'Offline',
+    'No key': 'Kein Schlüssel',
+    'Disabled': 'Deaktiviert',
+    'Always in German': 'Immer auf Deutsch',
+    'Applies to the `kito` CLI and the MCP server (Claude Code, Claude Desktop). It can only be changed here — an agent cannot raise its own permissions.':
+      'Gilt für die `kito`-CLI und den MCP-Server (Claude Code, Claude Desktop). Kann nur hier geändert werden — ein Agent kann seine eigenen Rechte nicht erhöhen.',
+    'Private keys are stored {where}. Use OpenPGP to sign and encrypt mail directly in the composer (compatible with GPG, Thunderbird, and other OpenPGP clients).':
+      'Private Schlüssel werden {where} gespeichert. Nutze OpenPGP, um Mails direkt im Editor zu signieren und zu verschlüsseln (kompatibel mit GPG, Thunderbird und anderen OpenPGP-Clients).',
     'New message': 'Neue Nachricht',
     'Command palette': 'Befehlspalette',
     '/ or Ctrl+F': '/ oder Strg+F',

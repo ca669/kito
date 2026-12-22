@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify'
 import {
-  Bell, Bot, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, KeyRound, Lock, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
+  Bell, Bot, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, KeyRound, Lock, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
 } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import type { TaskIntegrationView, TaskProvider } from '../../../core/integrations'
@@ -79,6 +79,40 @@ function Section({ title, children, hint }: { title: string; children: ReactNode
   )
 }
 
+function SegmentedControl<T extends string>({
+  value,
+  onChange,
+  options,
+}: {
+  value: T
+  onChange: (v: T) => void
+  options: { value: T; label: string }[]
+}) {
+  return (
+    <div className="inline-flex w-fit self-start flex-wrap gap-1 rounded-xl border border-line bg-surface-2/80 p-1">
+      {options.map((opt) => {
+        const active = opt.value === value
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={cx(
+              'rounded-lg px-3 py-1.5 text-[12.5px] transition-all',
+              active ? 'bg-surface font-medium text-fg shadow-sm' : 'text-muted hover:text-fg',
+            )}
+          >
+            {opt.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+const IS_MAC = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
+const IS_WIN = typeof navigator !== 'undefined' && /win/i.test(navigator.platform)
+
 function useSettings(): [AppSettings, (p: Partial<AppSettings>) => void] {
   const { settings, updateSettings } = useStore()
   return [settings!, (p) => void updateSettings(p)]
@@ -118,15 +152,15 @@ function AccountsTab() {
                 </div>
                 {ids.length > 1 && <div className="text-[12px] text-faint">{t('Aliases:')} {ids.filter((i) => !i.is_default).map((i) => i.email).join(', ')}</div>}
               </div>
-              <select
-                className="h-8 rounded-lg border border-line bg-surface px-2 text-[12.5px]"
-                value={ids.find((i) => i.is_default)?.signature_id ?? ''}
-                onChange={async (e) => (await api.setDefaultSignature(a.id, e.target.value ? Number(e.target.value) : null), void load())}
-                title={t('Signature')}
-              >
-                <option value="">{t('No signature')}</option>
-                {signatures.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+              <Select
+                className="h-8 w-44 shrink-0 text-[12.5px]"
+                value={String(ids.find((i) => i.is_default)?.signature_id ?? '')}
+                onChange={async (v) => (await api.setDefaultSignature(a.id, v ? Number(v) : null), void load())}
+                options={[
+                  { value: '', label: t('No signature') },
+                  ...signatures.map((s) => ({ value: String(s.id), label: s.name })),
+                ]}
+              />
               <Button size="sm" onClick={() => setEdit(a)}>{t('Edit')}</Button>
             </div>
           )
@@ -135,9 +169,13 @@ function AccountsTab() {
           <Button variant="ghost" size="sm" onClick={() => setAdding(true)}><Plus size={14} /> {t('Add account')}</Button>
         </div>
       </Section>
-      <Section title={t('OAuth sign-in (optional)')} hint={t('Your own Google/Microsoft app IDs for signing in without a password and for Google Calendar access.')}>
+      <div className="mb-6">
+        <div className="mb-1 px-0.5 text-[13.5px] font-semibold text-fg">{t('OAuth sign-in (optional)')}</div>
+        <div className="mb-2.5 px-0.5 text-[12.5px] leading-relaxed text-muted">
+          {t('Your own Google/Microsoft app IDs for signing in without a password and for Google Calendar access.')}
+        </div>
         <OAuthClients />
-      </Section>
+      </div>
       <Modal open={adding} onClose={() => setAdding(false)} title={t('Add account')} width={620}>
         <AccountWizard onDone={() => setAdding(false)} />
       </Modal>
@@ -148,27 +186,181 @@ function AccountsTab() {
 
 function OAuthClients() {
   const [g, setG] = useState({ clientId: '', clientSecret: '' })
+  const [savedG, setSavedG] = useState(false)
   const [m, setM] = useState({ clientId: '' })
+  const [savedM, setSavedM] = useState(false)
+  const [open, setOpen] = useState<'google' | 'microsoft' | null>(null)
+  const [busy, setBusy] = useState<'google' | 'microsoft' | null>(null)
   const toast = useStore((s) => s.toast)
+
   useEffect(() => {
     void api.getKV('oauth.google', null).then((raw) => {
       const v = raw as { clientId?: string; clientSecret?: string } | null
       setG({ clientId: v?.clientId || '', clientSecret: v?.clientSecret || '' })
+      setSavedG(!!v?.clientId)
     })
-    void api.getKV('oauth.microsoft', null).then((raw) => setM({ clientId: (raw as { clientId?: string } | null)?.clientId || '' }))
+    void api.getKV('oauth.microsoft', null).then((raw) => {
+      const id = (raw as { clientId?: string } | null)?.clientId || ''
+      setM({ clientId: id })
+      setSavedM(!!id)
+    })
   }, [])
+
+  const saveGoogle = async (clear = false) => {
+    setBusy('google')
+    try {
+      const next = clear ? { clientId: '', clientSecret: '' } : { clientId: g.clientId.trim(), clientSecret: g.clientSecret.trim() }
+      await api.setKV('oauth.google', next.clientId ? next : null)
+      setG(next)
+      setSavedG(!!next.clientId)
+      toast({ level: 'success', message: t('Saved') })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const saveMicrosoft = async (clear = false) => {
+    setBusy('microsoft')
+    try {
+      const next = clear ? { clientId: '' } : { clientId: m.clientId.trim() }
+      await api.setKV('oauth.microsoft', next.clientId ? next : null)
+      setM(next)
+      setSavedM(!!next.clientId)
+      toast({ level: 'success', message: t('Saved') })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const providers = [
+    {
+      id: 'google' as const,
+      title: 'Google',
+      hint: t('Gmail OAuth sign-in & Google Calendar access'),
+      badge: 'G',
+      color: '#4285f4',
+      configured: savedG,
+      consoleLabel: 'Google Cloud Console',
+      consoleUrl: 'https://console.cloud.google.com/apis/credentials',
+    },
+    {
+      id: 'microsoft' as const,
+      title: 'Microsoft',
+      hint: t('Outlook & Microsoft 365 OAuth sign-in'),
+      badge: 'M',
+      color: '#0078d4',
+      configured: savedM,
+      consoleLabel: 'Microsoft Entra Portal',
+      consoleUrl: 'https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
+    },
+  ]
+
   return (
-    <div className="grid grid-cols-2 max-md:grid-cols-1 gap-x-4 py-1">
-      <Field label="Google Client ID"><input className={inputCls} value={g.clientId} onChange={(e) => setG({ ...g, clientId: e.target.value })} /></Field>
-      <Field label="Google Client secret"><input className={inputCls} type="password" value={g.clientSecret} onChange={(e) => setG({ ...g, clientSecret: e.target.value })} /></Field>
-      <Field label="Microsoft Application (client) ID"><input className={inputCls} value={m.clientId} onChange={(e) => setM({ clientId: e.target.value })} /></Field>
-      <div className="flex items-end pb-1.5">
-        <Button size="sm" onClick={async () => {
-          await api.setKV('oauth.google', g.clientId ? g : null)
-          await api.setKV('oauth.microsoft', m.clientId ? m : null)
-          toast({ level: 'success', message: t('Saved') })
-        }}>{t('Save')}</Button>
-      </div>
+    <div className="flex flex-col gap-2.5">
+      {providers.map((p) => {
+        const isOpen = open === p.id
+        return (
+          <div key={p.id} className="overflow-hidden rounded-2xl border border-line bg-surface transition-colors">
+            <button
+              type="button"
+              onClick={() => setOpen(isOpen ? null : p.id)}
+              className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-hover/60"
+            >
+              <span
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[13px] font-bold text-white shadow-sm"
+                style={{ background: p.color }}
+              >
+                {p.badge}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13.5px] font-semibold text-fg">{p.title}</span>
+                  {p.configured ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success">
+                      <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                      {t('Configured')}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-faint">
+                      {t('Not set')}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-0.5 truncate text-[12px] text-muted">{p.hint}</div>
+              </div>
+              <span className="text-muted">
+                {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              </span>
+            </button>
+
+            {isOpen && (
+              <div className="border-t border-line bg-bg/40 px-4 py-4">
+                {p.id === 'google' ? (
+                  <div className="grid grid-cols-2 gap-x-4 max-md:grid-cols-1">
+                    <Field label="Client ID">
+                      <input
+                        className={inputCls}
+                        placeholder="1234567890-….apps.googleusercontent.com"
+                        value={g.clientId}
+                        onChange={(e) => setG({ ...g, clientId: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="Client secret">
+                      <input
+                        className={inputCls}
+                        type="password"
+                        placeholder="GOCSPX-…"
+                        value={g.clientSecret}
+                        onChange={(e) => setG({ ...g, clientSecret: e.target.value })}
+                      />
+                    </Field>
+                  </div>
+                ) : (
+                  <Field label="Application (client) ID">
+                    <input
+                      className={inputCls}
+                      placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                      value={m.clientId}
+                      onChange={(e) => setM({ clientId: e.target.value })}
+                    />
+                  </Field>
+                )}
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => void window.octo.openExternal(p.consoleUrl)}
+                    className="inline-flex items-center gap-1 text-[12px] text-accent hover:underline"
+                  >
+                    {p.consoleLabel}
+                    <ExternalLink size={12} />
+                  </button>
+                  <div className="flex items-center gap-2">
+                    {p.configured && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy === p.id}
+                        onClick={() => void (p.id === 'google' ? saveGoogle(true) : saveMicrosoft(true))}
+                      >
+                        {t('Clear')}
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={busy === p.id}
+                      onClick={() => void (p.id === 'google' ? saveGoogle(false) : saveMicrosoft(false))}
+                    >
+                      {t('Save')}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -326,13 +518,28 @@ function GeneralTab() {
   const [s, set] = useSettings()
   const { accounts } = useStore()
   const activePalette = s.palette || 'midnight'
+  const startupLabel = IS_MAC
+    ? t('Launch when macOS starts')
+    : IS_WIN
+      ? t('Launch when Windows starts')
+      : t('Launch at system startup')
   return (
     <>
       <Section title={t('Appearance')}>
         <Field label={t('Language')} hint={t('The window reloads to apply the language.')}>
           <Select value={s.language} onChange={(v) => set({ language: v })} options={LANGUAGES.map((l) => ({ value: l.value, label: l.value === 'auto' ? t('Automatic (system language)') : l.label }))} />
         </Field>
-        <Field label={t('Theme')}><Select value={s.theme} onChange={(v) => set({ theme: v })} options={[{ value: 'system', label: t('Match system') }, { value: 'light', label: t('Light') }, { value: 'dark', label: t('Dark') }]} /></Field>
+        <Field label={t('Theme')}>
+          <SegmentedControl
+            value={s.theme}
+            onChange={(v) => set({ theme: v })}
+            options={[
+              { value: 'system', label: t('Match system') },
+              { value: 'light', label: t('Light') },
+              { value: 'dark', label: t('Dark') },
+            ]}
+          />
+        </Field>
         <Field label={t('Color theme')}>
           <div className="grid grid-cols-5 max-md:grid-cols-2 gap-2 pt-0.5">
             {PALETTES.map((p) => {
@@ -358,18 +565,39 @@ function GeneralTab() {
             })}
           </div>
         </Field>
-        <Field label={t('List density')}><Select value={s.density} onChange={(v) => set({ density: v })} options={[{ value: 'comfortable', label: t('Comfortable (with preview)') }, { value: 'compact', label: t('Compact') }]} /></Field>
+        <Field label={t('List density')}>
+          <SegmentedControl
+            value={s.density}
+            onChange={(v) => set({ density: v })}
+            options={[
+              { value: 'comfortable', label: t('Comfortable') },
+              { value: 'compact', label: t('Compact') },
+            ]}
+          />
+        </Field>
       </Section>
       <Section title={t('Startup')}>
-        <Toggle checked={s.launchAtLogin} onChange={(v) => (set({ launchAtLogin: v }), void window.octo.setLoginItem(v))} label={t('Launch when Windows starts')} hint={t('Snoozed messages, reminders and scheduled sends then work without opening the window.')} />
+        <Toggle checked={s.launchAtLogin} onChange={(v) => (set({ launchAtLogin: v }), void window.octo.setLoginItem(v))} label={startupLabel} hint={t('Snoozed messages, reminders and scheduled sends then work without opening the window.')} />
         <Toggle checked={s.minimizeToTray} onChange={(v) => set({ minimizeToTray: v })} label={t('Closing the window keeps the app running in the tray')} />
       </Section>
       <Section title={t('Sending')}>
         <Field label={t('Default sending account')}>
           <Select value={String(s.defaultAccountId ?? '')} onChange={(v) => set({ defaultAccountId: v ? Number(v) : null })} options={[{ value: '', label: t('Last used') }, ...accounts.map((a) => ({ value: String(a.id), label: a.email }))]} />
         </Field>
-        <Field label={t('Undo send window: {n} s', { n: s.undoSendSeconds })}>
-          <input type="range" min={0} max={30} value={s.undoSendSeconds} onChange={(e) => set({ undoSendSeconds: Number(e.target.value) })} />
+        <Field label={t('Undo send window')}>
+          <div className="flex items-center gap-3 pt-1">
+            <input
+              type="range"
+              min={0}
+              max={30}
+              value={s.undoSendSeconds}
+              onChange={(e) => set({ undoSendSeconds: Number(e.target.value) })}
+              className="h-1.5 flex-1 cursor-pointer accent-accent"
+            />
+            <span className="min-w-[52px] rounded-lg border border-line bg-surface-2 px-2 py-0.5 text-center font-mono text-[12px] text-fg">
+              {s.undoSendSeconds === 0 ? t('Off') : `${s.undoSendSeconds} s`}
+            </span>
+          </div>
         </Field>
         <Toggle
           checked={s.composeInDialog ?? true}
@@ -642,37 +870,128 @@ function AiTab() {
   const load = async () => setStatus(await api.aiStatus())
   useEffect(() => void load(), [])
   const ai = (p: Partial<AppSettings['ai']>) => set({ ai: { ...s.ai, ...p } })
+
+  const ollamaOnline = !!status && status.ollamaModels.length > 0
+  const providerCards = [
+    {
+      id: 'ollama' as const,
+      title: 'Ollama',
+      subtitle: t('Local, free, private'),
+      badge: 'OL',
+      color: '#18181b',
+      statusText: status ? (ollamaOnline ? `${t('Online')} · ${status.ollamaModels.length}` : t('Offline')) : '…',
+      statusOk: ollamaOnline,
+    },
+    {
+      id: 'claude' as const,
+      title: 'Claude',
+      subtitle: t('Anthropic API'),
+      badge: 'CL',
+      color: '#d97757',
+      statusText: status?.hasClaudeKey ? t('Key saved') : t('No key'),
+      statusOk: !!status?.hasClaudeKey,
+    },
+    {
+      id: 'off' as const,
+      title: t('Off'),
+      subtitle: t('Disable AI features'),
+      badge: '—',
+      color: '#64748b',
+      statusText: t('Disabled'),
+      statusOk: false,
+    },
+  ]
+
   return (
     <>
-      <Section title={t('AI engine')} hint={t('Summaries, reply drafting, translations, quick replies and questions about your mail.')}>
-        <Field label={t('Provider')}>
-          <Select value={s.ai.provider} onChange={(v) => ai({ provider: v })} options={[{ value: 'ollama', label: t('Ollama — local, free, private') }, { value: 'claude', label: t('Claude (Anthropic) — best quality, pay per use') }, { value: 'off', label: t('Off') }]} />
-        </Field>
-      </Section>
-      <Section title={t('Ollama (local)')}>
-        <Field label={t('Ollama address')}><input className={inputCls} value={s.ai.ollamaUrl} onChange={(e) => ai({ ollamaUrl: e.target.value })} /></Field>
-        <Field label="Model" hint={status && !status.ollamaModels.length ? t('Ollama is not responding — start it to see the models.') : t('gemma3:12b and qwen3:8b work well, also for Polish.')}>
-          <div className="flex gap-2">
-            <Select className="flex-1" value={s.ai.ollamaModel} onChange={(v) => ai({ ollamaModel: v })} options={[...(status?.ollamaModels || []).map((m) => ({ value: m.name, label: `${m.name} (${(m.size / 1e9).toFixed(1)} GB)` })), ...(status?.ollamaModels.some((m) => m.name === s.ai.ollamaModel) ? [] : [{ value: s.ai.ollamaModel, label: s.ai.ollamaModel }])]} />
-            <IconButton title={t('Refresh list')} onClick={() => void load()}><RefreshCw size={14} /></IconButton>
-          </div>
-        </Field>
-      </Section>
-      <Section title="Claude (Anthropic API)" hint={t('The key from console.anthropic.com is stored {where}. Email content is then sent to the Anthropic API.', { where: useStore.getState().secretStore })}>
-        <Field label={status?.hasClaudeKey ? t('API key (saved — enter a new one to change it)') : t('API key')}>
-          <div className="flex gap-2">
-            <input className={inputCls} type="password" placeholder="sk-ant-…" value={key} onChange={(e) => setKey(e.target.value)} />
-            <Button onClick={async () => (await api.setClaudeKey(key || null), setKey(''), toast({ level: 'success', message: key ? t('Key saved') : t('Key removed') }), void load())}>{key ? t('Save') : t('Remove')}</Button>
-          </div>
-        </Field>
-        <Field label="Model"><Select value={s.ai.claudeModel} onChange={(v) => ai({ claudeModel: v })} options={(status?.claudeModels || []).map((m) => ({ value: m.id, label: m.label }))} /></Field>
-      </Section>
-      <Section title={t('Style')}>
-        <Field label={t('Reply language')}><Select value={s.ai.replyLanguage} onChange={(v) => ai({ replyLanguage: v })} options={[{ value: 'auto', label: t('Same as the conversation') }, { value: 'pl', label: t('Always in Polish') }, { value: 'en', label: t('Always in English') }]} /></Field>
-        <Field label={t('About me (persona)')} hint={t('Who you are and how you write — the AI uses this when drafting replies.')}>
-          <textarea className={cx(inputCls, 'h-24 py-2')} value={s.ai.persona} placeholder={t('e.g. Anna, owner of a small design studio. I write briefly and to the point, on a first-name basis.')} onChange={(e) => ai({ persona: e.target.value })} />
-        </Field>
-      </Section>
+      <div className="mb-6">
+        <div className="mb-1 px-0.5 text-[13.5px] font-semibold text-fg">{t('AI engine')}</div>
+        <div className="mb-2.5 px-0.5 text-[12.5px] leading-relaxed text-muted">
+          {t('Summaries, reply drafting, translations, quick replies and questions about your mail.')}
+        </div>
+        <div className="grid grid-cols-3 gap-2.5 max-md:grid-cols-1">
+          {providerCards.map((p) => {
+            const active = s.ai.provider === p.id
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => ai({ provider: p.id })}
+                className={cx(
+                  'flex flex-col items-start gap-2 rounded-2xl border p-3.5 text-left transition-all',
+                  active ? 'border-accent bg-accent-soft/60 shadow-sm' : 'border-line bg-surface hover:bg-hover/60',
+                )}
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span
+                    className="flex h-8 w-8 items-center justify-center rounded-xl text-[12px] font-bold text-white shadow-sm"
+                    style={{ background: p.color }}
+                  >
+                    {p.badge}
+                  </span>
+                  <span
+                    className={cx(
+                      'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium',
+                      p.statusOk ? 'bg-success/15 text-success' : 'bg-surface-2 text-faint',
+                    )}
+                  >
+                    {p.statusOk && <span className="h-1.5 w-1.5 rounded-full bg-success" />}
+                    {p.statusText}
+                  </span>
+                </div>
+                <div>
+                  <div className="text-[13.5px] font-semibold text-fg">{p.title}</div>
+                  <div className="text-[11.5px] text-muted">{p.subtitle}</div>
+                </div>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {s.ai.provider === 'ollama' && (
+        <Section title={t('Ollama (local)')}>
+          <Field label={t('Ollama address')}><input className={inputCls} value={s.ai.ollamaUrl} onChange={(e) => ai({ ollamaUrl: e.target.value })} /></Field>
+          <Field label="Model" hint={status && !status.ollamaModels.length ? t('Ollama is not responding — start it to see the models.') : t('gemma3:12b and qwen3:8b work well, also for Polish.')}>
+            <div className="flex gap-2">
+              <Select className="flex-1" value={s.ai.ollamaModel} onChange={(v) => ai({ ollamaModel: v })} options={[...(status?.ollamaModels || []).map((m) => ({ value: m.name, label: `${m.name} (${(m.size / 1e9).toFixed(1)} GB)` })), ...(status?.ollamaModels.some((m) => m.name === s.ai.ollamaModel) ? [] : [{ value: s.ai.ollamaModel, label: s.ai.ollamaModel }])]} />
+              <IconButton title={t('Refresh list')} onClick={() => void load()}><RefreshCw size={14} /></IconButton>
+            </div>
+          </Field>
+        </Section>
+      )}
+
+      {s.ai.provider === 'claude' && (
+        <Section title="Claude (Anthropic API)" hint={t('The key from console.anthropic.com is stored {where}. Email content is then sent to the Anthropic API.', { where: useStore.getState().secretStore })}>
+          <Field label={status?.hasClaudeKey ? t('API key (saved — enter a new one to change it)') : t('API key')}>
+            <div className="flex gap-2">
+              <input className={inputCls} type="password" placeholder="sk-ant-…" value={key} onChange={(e) => setKey(e.target.value)} />
+              <Button variant={key ? 'primary' : 'ghost'} onClick={async () => (await api.setClaudeKey(key || null), setKey(''), toast({ level: 'success', message: key ? t('Key saved') : t('Key removed') }), void load())}>{key ? t('Save') : t('Remove')}</Button>
+            </div>
+          </Field>
+          <Field label="Model"><Select value={s.ai.claudeModel} onChange={(v) => ai({ claudeModel: v })} options={(status?.claudeModels || []).map((m) => ({ value: m.id, label: m.label }))} /></Field>
+        </Section>
+      )}
+
+      {s.ai.provider !== 'off' && (
+        <Section title={t('Style')}>
+          <Field label={t('Reply language')}>
+            <Select
+              value={s.ai.replyLanguage}
+              onChange={(v) => ai({ replyLanguage: v })}
+              options={[
+                { value: 'auto', label: t('Same as the conversation') },
+                { value: 'de', label: t('Always in German') },
+                { value: 'en', label: t('Always in English') },
+                { value: 'pl', label: t('Always in Polish') },
+              ]}
+            />
+          </Field>
+          <Field label={t('About me (persona)')} hint={t('Who you are and how you write — the AI uses this when drafting replies.')}>
+            <textarea className={cx(inputCls, 'h-24 py-2')} value={s.ai.persona} placeholder={t('e.g. Anna, owner of a small design studio. I write briefly and to the point, on a first-name basis.')} onChange={(e) => ai({ persona: e.target.value })} />
+          </Field>
+        </Section>
+      )}
     </>
   )
 }
@@ -727,7 +1046,7 @@ function AgentsTab() {
   }
   return (
     <>
-      <Section title={t('AI agent access level')} hint={t('Applies to the `octo` CLI and the MCP server (Claude Code, Claude Desktop). It can only be changed here — an agent cannot raise its own permissions.')}>
+      <Section title={t('AI agent access level')} hint={t('Applies to the `kito` CLI and the MCP server (Claude Code, Claude Desktop). It can only be changed here — an agent cannot raise its own permissions.')}>
         {accounts.map((a) => (
           <div key={a.id} className="flex items-center gap-3 py-1.5">
             <span className="flex-1 text-[13.5px]">{a.email}</span>
@@ -740,26 +1059,40 @@ function AgentsTab() {
           title={t('Agent skills (kito-axi)')}
           hint={t('Install the Kito CLI skill directly into your coding agents so they can read mail, manage drafts and check your calendar using compact TOON output and --confirm safety previews.')}
         >
-          {skills.map((s) => (
-            <div key={s.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-0">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-[13.5px] font-medium">
-                  <span>{s.name}</span>
-                  {s.installed && <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success">{t('Installed')}</span>}
+          {skills.map((s) => {
+            const skillBadge =
+              s.id === 'claude'
+                ? { text: 'C', color: '#d97757' }
+                : s.id === 'codex'
+                  ? { text: 'CX', color: '#10a37f' }
+                  : { text: 'AG', color: '#4285f4' }
+            return (
+              <div key={s.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-0">
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[12px] font-bold text-white shadow-sm"
+                  style={{ background: skillBadge.color }}
+                >
+                  {skillBadge.text}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[13.5px] font-medium">
+                    <span>{s.name}</span>
+                    {s.installed && <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success">{t('Installed')}</span>}
+                  </div>
+                  <div className="truncate text-[12px] text-muted">{s.path}</div>
                 </div>
-                <div className="truncate text-[12px] text-muted">{s.path}</div>
+                <Button
+                  size="sm"
+                  variant={s.installed ? 'ghost' : 'primary'}
+                  disabled={skillBusy === s.id}
+                  onClick={() => void toggleSkill(s)}
+                >
+                  {skillBusy === s.id && <Spinner />}
+                  {s.installed ? t('Remove') : t('Install')}
+                </Button>
               </div>
-              <Button
-                size="sm"
-                variant={s.installed ? 'ghost' : 'primary'}
-                disabled={skillBusy === s.id}
-                onClick={() => void toggleSkill(s)}
-              >
-                {skillBusy === s.id && <Spinner />}
-                {s.installed ? t('Remove') : t('Install')}
-              </Button>
-            </div>
-          ))}
+            )
+          })}
         </Section>
       )}
       <Section
@@ -878,12 +1211,25 @@ function ServerTab() {
       <>
         <Section title={t('Home server')} hint={t('An always-on computer (Raspberry Pi, NAS, old laptop) running Kito. It sends scheduled messages and brings back snoozed messages and reminders even when your computers are off, and all your computers and your phone’s browser see the same accounts.')}>
           <div className="py-2 text-[13px] leading-relaxed">
-            <div className="mb-1 font-medium">{t('1. On the server, run:')}</div>
-            <code className="selectable block rounded-lg bg-surface-2 px-3 py-2 text-[12.5px]">octo serve</code>
-            <div className="mt-1 text-[12px] text-muted">
+            <div className="mb-1.5 font-medium">{t('1. On the server, run:')}</div>
+            <div className="flex items-center gap-2">
+              <code className="selectable flex-1 rounded-lg bg-surface-2 px-3 py-2 text-[12.5px]">kito serve</code>
+              <IconButton
+                title={t('Copy')}
+                onClick={() =>
+                  void copyText('kito serve').then(
+                    () => toast({ level: 'success', message: t('Copied') }),
+                    () => toast({ level: 'error', message: t('Could not copy') }),
+                  )
+                }
+              >
+                <Copy size={14} />
+              </IconButton>
+            </div>
+            <div className="mt-1.5 text-[12px] text-muted">
               {rich(t('It prints the address (e.g. {example}) and a pairing code. Installing on a Raspberry Pi: README, section “Home server”.'), { example: <code>http://192.168.1.50:8787</code> })}
             </div>
-            <div className="mb-1 mt-3 font-medium">{t('2. Connect this app:')}</div>
+            <div className="mb-1 mt-4 font-medium">{t('2. Connect this app:')}</div>
           </div>
           <div className="grid grid-cols-2 max-md:grid-cols-1 gap-x-4">
             <Field label={t('Server address')}>
@@ -892,16 +1238,18 @@ function ServerTab() {
             <Field label={t('Pairing code')}>
               <input className={cx(inputCls, 'uppercase tracking-widest')} placeholder="XXXX-XXXX" maxLength={9} value={code} onChange={(e) => setCode(e.target.value)} />
             </Field>
-            <Field label={t('Name of this device')}>
-              <input className={inputCls} placeholder={t('e.g. Anna’s laptop')} value={name} onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <div className="flex items-end pb-1.5">
-              <Button variant="primary" disabled={busy || !url.trim() || code.replace(/[^A-Za-z0-9]/g, '').length < 8} onClick={() => void connect()}>
-                {busy && <Spinner />} {t('Connect to server')}
-              </Button>
-            </div>
           </div>
-          {probe && <div className={cx('pb-2 text-[12.5px]', probe.startsWith('✓') ? 'text-success' : 'text-danger')}>{probe}</div>}
+          <Field label={t('Name of this device')}>
+            <input className={inputCls} placeholder={t('e.g. Anna’s laptop')} value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
+            <div className={cx('text-[12.5px]', probe ? (probe.startsWith('✓') ? 'text-success' : 'text-danger') : 'text-muted')}>
+              {probe}
+            </div>
+            <Button variant="primary" size="sm" disabled={busy || !url.trim() || code.replace(/[^A-Za-z0-9]/g, '').length < 8} onClick={() => void connect()}>
+              {busy && <Spinner />} {t('Connect to server')}
+            </Button>
+          </div>
         </Section>
         <Section title={t('Security')}>
           <div className="py-2 text-[12.5px] leading-relaxed text-muted">
@@ -990,12 +1338,44 @@ function ServerTab() {
   )
 }
 
-const SHORTCUTS: [string, string][] = [
-  ['C / Ctrl+N', t('New message')], ['Ctrl+K', t('Command palette')], [t('/ or Ctrl+F'), t('Search')], ['J / K, ↓ / ↑', t('Next / previous conversation')],
-  ['E', t('Done (archive)')], ['#, Delete', t('Move to Trash')], ['S', t('Pin / unpin')], ['H', t('Snooze')], ['V', t('Move to folder')],
-  ['U', t('Read / unread')], ['M', t('Mute')], ['!', 'Spam'], ['R / A / F', t('Reply / reply all / forward')], ['T', t('Create task or ticket')], ['X', t('Select')],
-  ['Ctrl+Z', t('Undo last action')], ['Ctrl+Enter', t('Send (in the editor)')], ['Esc', t('Close / deselect')],
-  [t('G then I / S / D / P / Z / A / T / N'), t('Go to: Inbox / Sent / Drafts / Pinned / Snoozed / Archive / Trash / New senders')], [t('G then C'), t('Calendar')],
+const MOD = IS_MAC ? '⌘' : 'Ctrl+'
+
+const SHORTCUT_GROUPS: { title: string; items: [string[], string][] }[] = [
+  {
+    title: t('Navigation'),
+    items: [
+      [[`${MOD}K`], t('Command palette')],
+      [['/', `${MOD}F`], t('Search')],
+      [['J', 'K', '↓', '↑'], t('Next / previous conversation')],
+      [['G', 'I / S / D / P / Z / A / T / N'], t('Go to: Inbox / Sent / Drafts / Pinned / Snoozed / Archive / Trash / New senders')],
+      [['G', 'C'], t('Calendar')],
+    ],
+  },
+  {
+    title: t('Actions'),
+    items: [
+      [['E'], t('Done (archive)')],
+      [['#', 'Delete'], t('Move to Trash')],
+      [['S'], t('Pin / unpin')],
+      [['H'], t('Snooze')],
+      [['V'], t('Move to folder')],
+      [['U'], t('Read / unread')],
+      [['M'], t('Mute')],
+      [['!'], 'Spam'],
+      [['T'], t('Create task or ticket')],
+      [['X'], t('Select')],
+      [[`${MOD}Z`], t('Undo last action')],
+    ],
+  },
+  {
+    title: t('Compose & general'),
+    items: [
+      [['C', `${MOD}N`], t('New message')],
+      [['R', 'A', 'F'], t('Reply / reply all / forward')],
+      [[`${MOD}Enter`], t('Send (in the editor)')],
+      [['Esc'], t('Close / deselect')],
+    ],
+  },
 ]
 
 function IntegrationsTab() {
@@ -1234,6 +1614,7 @@ function PgpTab() {
   const [genPass, setGenPass] = useState('')
   const [importText, setImportText] = useState('')
   const [importPass, setImportPass] = useState('')
+  const [openCard, setOpenCard] = useState<'gen' | 'imp' | null>(null)
   const [busy, setBusy] = useState<'gen' | 'imp' | null>(null)
 
   const load = async () => setKeys(await api.listPgpKeys())
@@ -1246,6 +1627,7 @@ function PgpTab() {
     try {
       await api.generatePgpKey({ name: genName, email: genEmail, passphrase: genPass || undefined })
       setGenPass('')
+      setOpenCard(null)
       await load()
       toast({ level: 'success', message: t('OpenPGP key pair generated') })
     } catch (e) {
@@ -1260,6 +1642,7 @@ function PgpTab() {
       await api.importPgpKey(importText, importPass || undefined)
       setImportText('')
       setImportPass('')
+      setOpenCard(null)
       await load()
       toast({ level: 'success', message: t('OpenPGP key imported') })
     } catch (e) {
@@ -1275,7 +1658,7 @@ function PgpTab() {
     <>
       <Section
         title={t('Your OpenPGP keys')}
-        hint={t('Private keys are stored {where}. Use OpenPGP to sign and encrypt mail directly in the composer (compatible with mailbox.org, Thunderbird, and GPG).', { where: useStore.getState().secretStore })}
+        hint={t('Private keys are stored {where}. Use OpenPGP to sign and encrypt mail directly in the composer (compatible with GPG, Thunderbird, and other OpenPGP clients).', { where: useStore.getState().secretStore })}
       >
         {ownKeys.length === 0 ? (
           <div className="py-2 text-[12.5px] text-muted">{t('No personal OpenPGP key yet. Generate a new key pair or import an existing one below.')}</div>
@@ -1310,57 +1693,101 @@ function PgpTab() {
         )}
       </Section>
 
-      <Section title={t('Generate new key pair')} hint={t('Creates a modern Curve25519 OpenPGP key pair locally.')}>
-        <div className="grid grid-cols-2 gap-x-3 max-md:grid-cols-1">
-          <Field label={t('Email address')}>
-            {accounts.length > 0 ? (
-              <Select
-                value={genEmail}
-                onChange={(v) => {
-                  setGenEmail(v)
-                  const acc = accounts.find((a) => a.email === v)
-                  if (acc?.name) setGenName(acc.name)
-                }}
-                options={accounts.map((a) => ({ value: a.email, label: a.email }))}
-              />
-            ) : (
-              <input className={inputCls} value={genEmail} onChange={(e) => setGenEmail(e.target.value)} />
-            )}
-          </Field>
-          <Field label={t('Name')}>
-            <input className={inputCls} value={genName} onChange={(e) => setGenName(e.target.value)} />
-          </Field>
+      <div className="mb-6 flex flex-col gap-2.5">
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+          <button
+            type="button"
+            onClick={() => setOpenCard(openCard === 'gen' ? null : 'gen')}
+            className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-hover/60"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <KeyRound size={16} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[13.5px] font-semibold text-fg">{t('Generate new key pair')}</div>
+              <div className="mt-0.5 truncate text-[12px] text-muted">{t('Creates a modern Curve25519 OpenPGP key pair locally.')}</div>
+            </div>
+            <span className="text-muted">
+              {openCard === 'gen' ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+            </span>
+          </button>
+          {openCard === 'gen' && (
+            <div className="border-t border-line bg-bg/40 px-4 py-4">
+              <div className="grid grid-cols-2 gap-x-3 max-md:grid-cols-1">
+                <Field label={t('Email address')}>
+                  {accounts.length > 0 ? (
+                    <Select
+                      value={genEmail}
+                      onChange={(v) => {
+                        setGenEmail(v)
+                        const acc = accounts.find((a) => a.email === v)
+                        if (acc?.name) {
+                          setGenName(acc.name)
+                        }
+                      }}
+                      options={accounts.map((a) => ({ value: a.email, label: a.email }))}
+                    />
+                  ) : (
+                    <input className={inputCls} value={genEmail} onChange={(e) => setGenEmail(e.target.value)} />
+                  )}
+                </Field>
+                <Field label={t('Name')}>
+                  <input className={inputCls} value={genName} onChange={(e) => setGenName(e.target.value)} />
+                </Field>
+              </div>
+              <Field label={t('Passphrase (optional)')}>
+                <input type="password" className={inputCls} value={genPass} onChange={(e) => setGenPass(e.target.value)} />
+              </Field>
+              <div className="mt-3 flex justify-end border-t border-line/70 pt-3">
+                <Button size="sm" variant="primary" disabled={busy === 'gen' || !genEmail.trim()} onClick={() => void generate()}>
+                  {busy === 'gen' ? <Spinner className="h-3.5 w-3.5" /> : <KeyRound size={14} />} {t('Generate key pair')}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
-        <Field label={t('Passphrase (optional)')}>
-          <input type="password" className={inputCls} value={genPass} onChange={(e) => setGenPass(e.target.value)} />
-        </Field>
-        <div className="py-2">
-          <Button size="sm" variant="primary" disabled={busy === 'gen' || !genEmail.trim()} onClick={() => void generate()}>
-            {busy === 'gen' ? <Spinner className="h-3.5 w-3.5" /> : <KeyRound size={14} />} {t('Generate key pair')}
-          </Button>
-        </div>
-      </Section>
 
-      <Section title={t('Import key')} hint={t('Paste an ASCII-armored PGP public key (for a contact) or private key (for your own account).')}>
-        <Field label={t('Armored PGP key block')}>
-          <textarea
-            className={cx(inputCls, 'h-28 resize-y py-2 font-mono text-[11.5px] leading-snug')}
-            value={importText}
-            placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"
-            onChange={(e) => setImportText(e.target.value)}
-          />
-        </Field>
-        {importText.includes('PRIVATE KEY') && (
-          <Field label={t('Passphrase (if protected)')}>
-            <input type="password" className={inputCls} value={importPass} onChange={(e) => setImportPass(e.target.value)} />
-          </Field>
-        )}
-        <div className="py-2">
-          <Button size="sm" variant="primary" disabled={busy === 'imp' || !importText.trim()} onClick={() => void doImport()}>
-            {busy === 'imp' && <Spinner className="h-3.5 w-3.5" />} {t('Import')}
-          </Button>
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+          <button
+            type="button"
+            onClick={() => setOpenCard(openCard === 'imp' ? null : 'imp')}
+            className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-hover/60"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-muted">
+              <Lock size={16} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[13.5px] font-semibold text-fg">{t('Import key')}</div>
+              <div className="mt-0.5 truncate text-[12px] text-muted">{t('Paste an ASCII-armored PGP public key (for a contact) or private key (for your own account).')}</div>
+            </div>
+            <span className="text-muted">
+              {openCard === 'imp' ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+            </span>
+          </button>
+          {openCard === 'imp' && (
+            <div className="border-t border-line bg-bg/40 px-4 py-4">
+              <Field label={t('Armored PGP key block')}>
+                <textarea
+                  className={cx(inputCls, 'h-28 resize-y py-2 font-mono text-[11.5px] leading-snug')}
+                  value={importText}
+                  placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"
+                  onChange={(e) => setImportText(e.target.value)}
+                />
+              </Field>
+              {importText.includes('PRIVATE KEY') && (
+                <Field label={t('Passphrase (if protected)')}>
+                  <input type="password" className={inputCls} value={importPass} onChange={(e) => setImportPass(e.target.value)} />
+                </Field>
+              )}
+              <div className="mt-3 flex justify-end border-t border-line/70 pt-3">
+                <Button size="sm" variant="primary" disabled={busy === 'imp' || !importText.trim()} onClick={() => void doImport()}>
+                  {busy === 'imp' && <Spinner className="h-3.5 w-3.5" />} {t('Import')}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
-      </Section>
+      </div>
 
       <Section title={t('Contact public keys')} hint={t('Public keys used to encrypt messages to recipients and verify their signatures.')}>
         {contactKeys.length === 0 ? (
@@ -1509,14 +1936,22 @@ export default function SettingsView() {
           {tab === 'integrations' && <IntegrationsTab />}
           {tab === 'server' && <ServerTab />}
           {tab === 'shortcuts' && (
-            <Section title={t('Keyboard shortcuts')}>
-              {SHORTCUTS.map(([k, d]) => (
-                <div key={k} className="flex items-center gap-3 border-b border-line py-2 last:border-0">
-                  <span className="w-64 shrink-0"><span className="kbd">{k}</span></span>
-                  <span className="text-[13px]">{d}</span>
-                </div>
+            <>
+              {SHORTCUT_GROUPS.map((group) => (
+                <Section key={group.title} title={group.title}>
+                  {group.items.map(([keys, desc]) => (
+                    <div key={desc} className="flex items-center justify-between gap-4 border-b border-line py-2.5 last:border-0">
+                      <span className="text-[13px] text-fg">{desc}</span>
+                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                        {keys.map((k) => (
+                          <span key={k} className="kbd">{k}</span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </Section>
               ))}
-            </Section>
+            </>
           )}
           {tab === 'about' && <AboutTab />}
         </div>
