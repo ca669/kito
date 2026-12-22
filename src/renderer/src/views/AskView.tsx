@@ -58,7 +58,7 @@ export default function AskView() {
 
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col bg-bg">
-      <div className="flex h-12 items-center gap-2 border-b border-line bg-surface px-4 max-md:px-2">
+      <div className="titlebar-drag flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 max-md:px-2">
         <DrawerButton />
         <Sparkles size={16} className="text-accent" />
         <div className="flex-1 font-semibold">{t('Ask AI about your mail')}</div>

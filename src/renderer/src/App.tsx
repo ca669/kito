@@ -1,15 +1,13 @@
-import { Command, PenSquare, Sparkles } from 'lucide-react'
+import { PenSquare } from 'lucide-react'
 import { Component, type ErrorInfo, lazy, type ReactNode, Suspense, useEffect, useRef } from 'react'
 import CommandPalette from './components/CommandPalette'
 import Composer from './components/Composer'
-import DrawerButton from './components/DrawerButton'
 import { MovePicker, SnoozePicker } from './components/Pickers'
-import SearchBar from './components/SearchBar'
 import Sidebar from './components/Sidebar'
 import ThreadList from './components/ThreadList'
 import ThreadView from './components/ThreadView'
 import Toasts from './components/Toasts'
-import { IconButton, PromptHost, Spinner } from './components/ui'
+import { PromptHost, Spinner } from './components/ui'
 import { api } from './lib/api'
 import { useNarrow } from './lib/narrow'
 import { useStore } from './lib/store'
@@ -49,7 +47,9 @@ function useShortcuts() {
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && !isTyping(e)) {
         e.preventDefault()
-        document.getElementById('octo-search')?.focus()
+        st.setView('mail')
+        st.setSearchOpen(true)
+        requestAnimationFrame(() => document.getElementById('octo-search')?.focus())
         return
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isTyping(e)) {
@@ -88,7 +88,12 @@ function useShortcuts() {
       switch (key) {
         case 'g': gPressed.current = Date.now(); return
         case 'c': e.preventDefault(); st.compose({ mode: 'new' }); return
-        case '/': e.preventDefault(); document.getElementById('octo-search')?.focus(); return
+        case '/':
+          e.preventDefault()
+          st.setView('mail')
+          st.setSearchOpen(true)
+          requestAnimationFrame(() => document.getElementById('octo-search')?.focus())
+          return
         case 'j': case 'ArrowDown': e.preventDefault(); go(1); return
         case 'k': case 'ArrowUp': e.preventDefault(); go(-1); return
         case 'e': case 'd': if (st.targets().length) void st.act('archive'); return
@@ -219,31 +224,20 @@ export default function App() {
       <main className="flex min-w-0 flex-1 flex-col">
         <ViewErrorBoundary viewKey={view}>
           {view === 'mail' && (
-            <>
-              {!phoneThread && (
-                <div className="flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-surface px-4 max-md:gap-1.5 max-md:px-2">
-                  <DrawerButton />
-                  <SearchBar />
-                  <span className="flex-1 max-md:hidden" />
-                  <IconButton title={t('Ask AI about your mail')} onClick={() => setView('ask')}><Sparkles size={16} className="text-accent" /></IconButton>
-                  {!narrow && <IconButton title={t('Commands (Ctrl+K)')} onClick={() => useStore.setState({ palette: true })}><Command size={16} /></IconButton>}
-                </div>
+            <div className="relative flex min-h-0 flex-1">
+              {!phoneThread && <ThreadList />}
+              {(!narrow || phoneThread) && <ThreadView />}
+              {narrow && !phoneThread && (
+                <button
+                  title={t('New message')}
+                  onClick={() => useStore.getState().compose({ mode: 'new' })}
+                  className="absolute bottom-5 right-5 z-20 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-accent-fg"
+                  style={{ boxShadow: 'var(--shadow)' }}
+                >
+                  <PenSquare size={22} />
+                </button>
               )}
-              <div className="relative flex min-h-0 flex-1">
-                {!phoneThread && <ThreadList />}
-                {(!narrow || phoneThread) && <ThreadView />}
-                {narrow && !phoneThread && (
-                  <button
-                    title={t('New message')}
-                    onClick={() => useStore.getState().compose({ mode: 'new' })}
-                    className="absolute bottom-5 right-5 z-20 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-accent-fg"
-                    style={{ boxShadow: 'var(--shadow)' }}
-                  >
-                    <PenSquare size={22} />
-                  </button>
-                )}
-              </div>
-            </>
+            </div>
           )}
           <Suspense fallback={<div className="flex flex-1 items-center justify-center text-muted"><Spinner /></div>}>
             {view === 'settings' && <SettingsView />}

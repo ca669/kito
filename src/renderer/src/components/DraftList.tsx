@@ -6,6 +6,7 @@ import { api, errorText } from '../lib/api'
 import { listDate } from '../lib/format'
 import { useStore } from '../lib/store'
 import { cx, Empty, IconButton, Menu, type MenuItem } from './ui'
+import DrawerButton from './DrawerButton'
 import { NoDrafts, NoScheduled } from './illustrations'
 import { t } from '../../../shared/i18n'
 
@@ -134,7 +135,8 @@ export default function DraftList({ kind }: { kind: 'scheduled' | 'local-drafts'
 
   return (
     <section className="flex h-full w-[400px] shrink-0 flex-col border-r border-line bg-surface max-md:w-full max-md:shrink max-md:border-r-0">
-      <div className="flex h-14 items-center gap-1.5 px-4">
+      <div className="titlebar-drag flex h-14 shrink-0 items-center gap-1.5 px-4 max-md:px-2">
+        <DrawerButton />
         <div className="min-w-0 flex-1 truncate text-[15px] font-semibold text-fg">
           {kind === 'scheduled' ? t('Scheduled to send') : t('Drafts')}
         </div>

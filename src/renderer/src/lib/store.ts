@@ -52,6 +52,7 @@ interface State {
   selected: number | null
   checked: number[]
   searchQuery: string
+  searchOpen: boolean
   toasts: Toast[]
   composer: ComposerRequest | null
   palette: boolean
@@ -89,6 +90,7 @@ interface State {
   closeComposer(): void
   setComposerDraft(id: number): void
   setSearch(q: string): void
+  setSearchOpen(open: boolean): void
   updateSettings(p: Partial<AppSettings>): Promise<void>
 }
 
@@ -113,6 +115,7 @@ export const useStore = create<State>((set, get) => ({
   selected: null,
   checked: [],
   searchQuery: '',
+  searchOpen: false,
   toasts: [],
   composer: null,
   palette: false,
@@ -387,6 +390,10 @@ export const useStore = create<State>((set, get) => ({
 
   setSearch(q) {
     set({ searchQuery: q })
+  },
+
+  setSearchOpen(open) {
+    set({ searchOpen: open })
   },
 
   async updateSettings(p) {

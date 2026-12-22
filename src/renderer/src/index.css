@@ -236,6 +236,18 @@ textarea,
   scrollbar-color: color-mix(in srgb, var(--muted) 35%, transparent) transparent;
 }
 
+.titlebar-drag {
+  -webkit-app-region: drag;
+}
+.titlebar-no-drag,
+.titlebar-drag button,
+.titlebar-drag input,
+.titlebar-drag select,
+.titlebar-drag textarea,
+.titlebar-drag a {
+  -webkit-app-region: no-drag;
+}
+
 button {
   cursor: default;
 }

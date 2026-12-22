@@ -19,20 +19,29 @@ const TIPS = [
   [t('filename:contract'), t('file name')],
 ]
 
-export default function SearchBar() {
+export default function SearchBar({ autoFocus, onClose }: { autoFocus?: boolean; onClose?: () => void } = {}) {
   const { searchQuery, setSearch, setMailbox, mailbox } = useStore()
   const [focus, setFocus] = useState(false)
   const [value, setValue] = useState(searchQuery)
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => setValue(searchQuery), [searchQuery])
+  useEffect(() => {
+    if (autoFocus) ref.current?.focus()
+  }, [autoFocus])
   const run = (q: string) => {
     setSearch(q)
     if (q.trim()) setMailbox({ kind: 'search', query: q.trim() })
     ref.current?.blur()
   }
+  const clearOrClose = () => {
+    setValue('')
+    setSearch('')
+    if (mailbox.kind === 'search') setMailbox({ kind: 'smart' })
+    onClose?.()
+  }
   return (
-    <div className="relative w-full max-w-[560px]">
-      <Search size={15} className="absolute left-3 top-2.5 text-muted" />
+    <div className="relative w-full">
+      <Search size={14} className="pointer-events-none absolute left-2.5 top-2 text-muted" />
       <input
         id="octo-search"
         ref={ref}
@@ -43,23 +52,22 @@ export default function SearchBar() {
         onKeyDown={(e) => {
           if (e.key === 'Enter') run(value)
           if (e.key === 'Escape') {
-            setValue('')
             ref.current?.blur()
-            if (mailbox.kind === 'search') setMailbox({ kind: 'smart' })
+            clearOrClose()
           }
         }}
         placeholder={t('Search all mail…  (/)')}
-        className="h-9 w-full rounded-xl border border-line bg-surface pl-9 pr-8 text-[13.5px] outline-none placeholder:text-faint focus:border-accent"
+        className="h-8 w-full rounded-lg border border-line bg-surface-2 pl-8 pr-7 text-[13px] outline-none placeholder:text-faint focus:border-accent focus:bg-surface"
       />
-      {value && (
-        <button className="absolute right-2.5 top-2.5 text-muted hover:text-fg" onClick={() => (setValue(''), mailbox.kind === 'search' && setMailbox({ kind: 'smart' }))}>
-          <X size={15} />
+      {(value || onClose) && (
+        <button className="absolute right-2 top-2 text-muted hover:text-fg" onClick={clearOrClose}>
+          <X size={14} />
         </button>
       )}
       {focus && !value && (
         <div className="anim-in absolute left-0 right-0 top-full z-30 mt-1.5 rounded-xl border border-line bg-surface p-2" style={{ boxShadow: 'var(--shadow)' }}>
           <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">{t('Search operators')}</div>
-          <div className="grid grid-cols-2 max-md:grid-cols-1 gap-x-2">
+          <div className="grid grid-cols-1 gap-y-0.5">
             {TIPS.map(([op, desc]) => (
               <button key={op} onMouseDown={(e) => (e.preventDefault(), setValue(op + ' '), ref.current?.focus())} className={cx('flex items-center gap-2 rounded-lg px-2 py-1 text-left hover:bg-hover')}>
                 <code className="text-[12px] text-accent">{op}</code>

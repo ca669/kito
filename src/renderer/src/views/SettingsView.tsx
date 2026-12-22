@@ -1024,7 +1024,7 @@ export default function SettingsView() {
   return (
     <div className="flex h-full min-w-0 flex-1 bg-bg">
       <div className={cx('flex w-[244px] shrink-0 flex-col border-r border-line bg-panel', narrow && (tab ? 'hidden' : 'w-full border-r-0'))}>
-        <div className="flex items-center justify-between px-3.5 pb-2 pt-3">
+        <div className="titlebar-drag flex items-center justify-between px-3.5 pb-2 pt-3">
           <div className="text-[15px] font-semibold tracking-tight">{t('Settings')}</div>
           <IconButton title={t('Close')} onClick={() => setView('mail')}><X size={15} /></IconButton>
         </div>

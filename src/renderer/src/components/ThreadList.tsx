@@ -8,7 +8,9 @@ import type { Category, ThreadSummary } from '../../../shared/types'
 import { dayHeader, displayName, listDate } from '../lib/format'
 import { useStore } from '../lib/store'
 import DraftList from './DraftList'
+import DrawerButton from './DrawerButton'
 import { InboxZero, NoResults } from './illustrations'
+import SearchBar from './SearchBar'
 import { Avatar, cx, Empty, IconButton, Menu, type MenuItem, Spinner } from './ui'
 import { t, tp } from '../../../shared/i18n'
 
@@ -471,9 +473,12 @@ export default function ThreadList() {
     ]
   }
 
+  const showSearch = s.searchOpen || mailbox.kind === 'search'
+
   return (
     <section className="flex h-full w-[400px] shrink-0 flex-col border-r border-line bg-surface max-md:w-full max-md:shrink max-md:border-r-0">
-      <div className="flex h-14 items-center gap-1.5 px-4">
+      <div className="titlebar-drag flex h-14 shrink-0 items-center gap-1.5 px-4 max-md:px-2">
+        <DrawerButton />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold leading-tight text-fg">{header.title}</div>
           {header.subtitle && <div className="truncate text-[12px] leading-tight text-muted">{header.subtitle}</div>}
@@ -483,13 +488,30 @@ export default function ThreadList() {
         ) : (
           <IconButton title={t('Refresh')} onClick={() => void refreshList(true)}><RefreshCw size={15} /></IconButton>
         )}
-        <IconButton title={t('Search')} onClick={() => document.getElementById('octo-search')?.focus()}>
+        <IconButton
+          title={t('Search')}
+          active={showSearch}
+          onClick={() => {
+            if (showSearch) {
+              s.setSearchOpen(false)
+              if (mailbox.kind === 'search') s.setMailbox({ kind: 'smart' })
+            } else {
+              s.setSearchOpen(true)
+              requestAnimationFrame(() => document.getElementById('octo-search')?.focus())
+            }
+          }}
+        >
           <Search size={16} />
         </IconButton>
         <IconButton title={t('New message')} onClick={() => s.compose({ mode: 'new', accountId: header.accountId })}>
           <PenLine size={16} />
         </IconButton>
       </div>
+      {showSearch && (
+        <div className="px-3 pb-2.5">
+          <SearchBar autoFocus onClose={() => s.setSearchOpen(false)} />
+        </div>
+      )}
       {checked.length > 0 && (
         <div className="flex items-center gap-1 border-b border-line bg-accent-soft px-2 py-1.5">
           <span className="px-1.5 text-[12.5px] font-medium text-accent">{t('Selected: {n}', { n: checked.length })}</span>

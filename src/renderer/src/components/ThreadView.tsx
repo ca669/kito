@@ -323,7 +323,14 @@ export default function ThreadView() {
   const lastIncoming = useMemo(() => data?.messages.filter((m) => !m.is_outgoing).pop() || data?.messages[data.messages.length - 1], [data])
   const hasUnsub = data?.messages.some((m) => m.list_unsubscribe)
 
-  if (!selected) return <Empty icon={<NoSelection />} title={t('Select a conversation')} hint={<span>{t('Shortcuts:')} <b>J/K</b> {t('navigate')} · <b>E</b> {t('done')} · <b>R</b> {t('reply')} · <b>H</b> {t('snooze')} · <b>Ctrl+K</b> {t('commands')}</span>} />
+  if (!selected) {
+    return (
+      <div className="flex h-full min-w-0 flex-1 flex-col bg-bg">
+        <div className="titlebar-drag h-14 shrink-0" />
+        <Empty icon={<NoSelection />} title={t('Select a conversation')} hint={<span>{t('Shortcuts:')} <b>J/K</b> {t('navigate')} · <b>E</b> {t('done')} · <b>R</b> {t('reply')} · <b>H</b> {t('snooze')} · <b>Ctrl+K</b> {t('commands')}</span>} />
+      </div>
+    )
+  }
   if (!data || !thread) return <div className="flex h-full items-center justify-center text-muted"><Spinner /></div>
 
   const moreItems: MenuItem[] = [
@@ -339,7 +346,7 @@ export default function ThreadView() {
 
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col bg-bg">
-      <div className="flex h-12 shrink-0 items-center gap-0.5 border-b border-line bg-surface px-3 max-md:px-1">
+      <div className="titlebar-drag flex h-14 shrink-0 items-center gap-0.5 border-b border-line bg-surface px-3 max-md:px-1">
         {narrow && <IconButton title={t('Back to list')} onClick={goBack}><ArrowLeft size={18} /></IconButton>}
         <IconButton title={t('Done (E)')} onClick={() => void act('archive', ids)}><Check size={17} /></IconButton>
         <IconButton title={thread.pinned ? t('Unpin (S)') : t('Pin (S)')} active={thread.pinned} onClick={() => void act(thread.pinned ? 'unpin' : 'pin', ids)}>{thread.pinned ? <PinOff size={16} /> : <Pin size={16} />}</IconButton>

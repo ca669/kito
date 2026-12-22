@@ -96,6 +96,9 @@ function createWindow(show = true): void {
     icon: icon || undefined,
     backgroundColor: '#f7f7f9',
     autoHideMenuBar: true,
+    ...(process.platform === 'darwin'
+      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 15 } }
+      : {}),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,

@@ -284,10 +284,12 @@ export default function Sidebar() {
   const syncing = Object.values(sync).some((s) => s.state === 'syncing' || s.state === 'connecting')
   const errors = Object.values(sync).filter((s) => s.state === 'error')
   const c = counts
+  const isMacApp = typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron') && /Mac/i.test(navigator.platform)
 
   return (
     <aside className="flex h-full w-[248px] shrink-0 flex-col border-r border-line bg-panel">
-      <div className="flex items-center gap-2 px-3 pb-2 pt-3">
+      {isMacApp && <div className="titlebar-drag h-9 shrink-0" />}
+      <div className={cx('titlebar-drag flex items-center gap-2 px-3 pb-2', isMacApp ? 'pt-0.5' : 'pt-3')}>
         <img src={logo} alt="" className="h-7 w-7" draggable={false} />
         <div className="flex-1 text-[14.5px] font-semibold tracking-tight">Kito</div>
         <IconButton title={t('Sync now')} onClick={() => void api.syncNow().catch(() => undefined)}>
