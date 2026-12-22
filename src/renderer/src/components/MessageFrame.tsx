@@ -54,7 +54,7 @@ export function prepareHtml(m: MessageView, allowRemote: boolean, blockTrackers:
     if (el.tagName === 'IMG') {
       const src = el.getAttribute('src') || ''
       el.removeAttribute('srcset')
-      if (src.startsWith('cid:')) {
+      if (/^cid:/i.test(src)) {
         el.setAttribute('src', cidUrl(m.id, src.slice(4).replace(/^<|>$/g, '')))
         return
       }

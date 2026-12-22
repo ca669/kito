@@ -186,5 +186,5 @@ export function installWebBridge(): void {
 
 /** URL of an inline (cid:) image: a custom protocol in the desktop app, the server API in a browser. */
 export function cidUrl(messageId: number, cid: string): string {
-  return window.__OCTO_WEB__ ? `/api/cid/${messageId}/${encodeURIComponent(cid)}` : `octo-cid://${messageId}/${encodeURIComponent(cid)}`
+  return window.__OCTO_WEB__ ? `/api/cid/${messageId}/${encodeURIComponent(cid)}` : `octo-cid://msg/${messageId}/${encodeURIComponent(cid)}`
 }

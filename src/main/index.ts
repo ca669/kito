@@ -410,7 +410,13 @@ function registerCidProtocol(): void {
   protocol.handle('octo-cid', async (req) => {
     const u = new URL(req.url)
     try {
-      return await backend.cid(Number(u.hostname), decodeURIComponent(u.pathname.slice(1)))
+      const parts = u.pathname.replace(/^\/+/, '').split('/')
+      const messageId = u.hostname === 'msg' ? Number(parts.shift()) : Number(u.hostname)
+      const cid = decodeURIComponent(parts.join('/'))
+      if (!Number.isFinite(messageId) || !cid) {
+        return new Response('bad request', { status: 400 })
+      }
+      return await backend.cid(messageId, cid)
     } catch {
       return new Response('error', { status: 502 })
     }

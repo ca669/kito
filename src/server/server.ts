@@ -225,9 +225,25 @@ export async function runServer(opts: ServeOptions = {}): Promise<http.Server> {
 
       const cid = url.pathname.match(/^\/api\/cid\/(\d+)\/(.+)$/)
       if (cid) {
+        const msgId = Number(cid[1])
         const ref = decodeURIComponent(cid[2])
-        const a = get<{ id: number; mime: string }>('SELECT id, mime FROM attachments WHERE message_id = ? AND (content_id = ? OR filename = ?)', Number(cid[1]), ref, ref)
-        if (!a) return send(res, 404, 'not found')
+        let a = get<{ id: number; mime: string }>(
+          'SELECT id, mime FROM attachments WHERE message_id = ? AND (LOWER(content_id) = LOWER(?) OR LOWER(filename) = LOWER(?))',
+          msgId,
+          ref,
+          ref,
+        )
+        if (!a) {
+          a = get<{ id: number; mime: string }>(
+            'SELECT a.id, a.mime FROM attachments a JOIN messages m ON m.id = a.message_id WHERE m.thread_id = (SELECT thread_id FROM messages WHERE id = ?) AND (LOWER(a.content_id) = LOWER(?) OR LOWER(a.filename) = LOWER(?)) LIMIT 1',
+            msgId,
+            ref,
+            ref,
+          )
+        }
+        if (!a) {
+          return send(res, 404, 'not found')
+        }
         const file = (await svc.downloadAttachment(a.id)) as string
         res.writeHead(200, { 'Content-Type': a.mime || 'application/octet-stream', 'Cache-Control': 'private, max-age=86400' })
         return fs.createReadStream(file).pipe(res)

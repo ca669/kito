@@ -1,8 +1,7 @@
 // Where the desktop app's data lives: the local engine on this computer, or a paired home server.
 import fs from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { app, net } from 'electron'
+import { app } from 'electron'
 import type { AppSettings, CoreEvent, DraftAttachment } from '../shared/types'
 import { t } from '../shared/i18n'
 import { STREAMING_METHODS } from '../shared/streaming'
@@ -114,9 +113,28 @@ export class LocalBackend implements Backend {
   }
 
   async cid(messageId: number, cid: string): Promise<Response> {
-    const att = get<{ id: number }>('SELECT id FROM attachments WHERE message_id = ? AND (content_id = ? OR filename = ?)', messageId, cid, cid)
-    if (!att) return new Response('not found', { status: 404 })
-    return net.fetch(pathToFileURL(await this.attachmentFile(att.id)).toString())
+    let att = get<{ id: number; mime: string }>(
+      'SELECT id, mime FROM attachments WHERE message_id = ? AND (LOWER(content_id) = LOWER(?) OR LOWER(filename) = LOWER(?))',
+      messageId,
+      cid,
+      cid,
+    )
+    if (!att) {
+      att = get<{ id: number; mime: string }>(
+        'SELECT a.id, a.mime FROM attachments a JOIN messages m ON m.id = a.message_id WHERE m.thread_id = (SELECT thread_id FROM messages WHERE id = ?) AND (LOWER(a.content_id) = LOWER(?) OR LOWER(a.filename) = LOWER(?)) LIMIT 1',
+        messageId,
+        cid,
+        cid,
+      )
+    }
+    if (!att) {
+      return new Response('not found', { status: 404 })
+    }
+    const file = await this.attachmentFile(att.id)
+    const data = await fs.promises.readFile(file)
+    return new Response(new Uint8Array(data), {
+      headers: { 'Content-Type': att.mime || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400' },
+    })
   }
 }
 
