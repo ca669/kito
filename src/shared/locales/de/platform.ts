@@ -23,6 +23,9 @@ export default {
     'The app is not connected to a home server': 'Die App ist nicht mit einem Heimserver verbunden',
     'Open Kito': 'Kito öffnen',
     'New message': 'Neue Nachricht',
+    'Join meeting': 'Meeting beitreten',
+    'in {n} min': 'in {n} Min',
+    now: 'jetzt',
     'Sync now': 'Jetzt synchronisieren',
     Quit: 'Beenden',
 
@@ -35,7 +38,7 @@ export default {
     "The server didn't return the attachment (HTTP {status})": 'Der Server hat den Anhang nicht zurückgegeben (HTTP {status})',
     'attachment-{id}': 'anhang-{id}',
     "Can't connect to {url}: {error}": 'Verbindung zu {url} fehlgeschlagen: {error}',
-    '{url} is not an Kito server': '{url} ist kein Octopus-Mail-Server',
+    '{url} is not an Kito server': '{url} ist kein Kito-Server',
     'Pairing failed (HTTP {status})': 'Koppeln fehlgeschlagen (HTTP {status})',
     'Request too large': 'Anfrage zu groß',
     'Too many failed attempts — wait 10 minutes': 'Zu viele fehlgeschlagene Versuche — warte 10 Minuten',

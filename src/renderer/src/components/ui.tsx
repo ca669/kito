@@ -225,7 +225,7 @@ export function Menu({ items, anchor, onClose }: { items: MenuItem[]; anchor: { 
               it.danger && 'text-danger',
             )}
           >
-            <span className="flex w-4 justify-center text-muted">{it.icon}</span>
+            <span className={cx('flex w-4 justify-center', it.danger ? 'text-danger' : 'text-muted')}>{it.icon}</span>
             <span className="flex-1">{it.label}</span>
             {it.hint && <span className="text-[11px] text-faint">{it.hint}</span>}
           </button>

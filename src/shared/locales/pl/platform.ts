@@ -22,6 +22,9 @@ const dict: Dictionary = {
     'The app is not connected to a home server': 'Aplikacja nie jest połączona z serwerem domowym',
     'Open Kito': 'Otwórz Kito',
     'New message': 'Nowa wiadomość',
+    'Join meeting': 'Dołącz do spotkania',
+    'in {n} min': 'za {n} min',
+    now: 'teraz',
     'Sync now': 'Synchronizuj teraz',
     Quit: 'Zakończ',
 

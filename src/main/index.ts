@@ -231,6 +231,7 @@ function forwardEvent(ev: CoreEvent): void {
   if (ev.type === 'new-mail') void onNewMail(ev)
   if (ev.type === 'server-connection') tray?.setToolTip(ev.online ? t('Kito — home server connected') : t('Kito — no connection to the home server'))
   if (ev.type === 'reminder') notify(t('⏰ Reminder'), ev.subject || t('(no subject)'), () => send('deep-link', { kind: 'thread', id: ev.threadId }))
+  if (ev.type === 'calendar-changed') void refreshTrayMeeting()
   if (ev.type === 'toast' && ev.message.startsWith('📅') && backend.settings().calendarNotifications !== false) {
     notify(t('Calendar'), ev.message, () => send('command', 'calendar'))
   }
@@ -430,11 +431,51 @@ function registerCidProtocol(): void {
   })
 }
 
+let trayTimer: NodeJS.Timeout | null = null
+
+interface TrayEvent {
+  summary: string
+  start: number
+  end: number
+  all_day: boolean
+  status: string | null
+  my_status: string | null
+  conference_url: string | null
+}
+
+let nextTrayEvent: TrayEvent | null = null
+
 function createTray(): void {
   tray = new Tray(trayIcon(false))
   tray.setToolTip('Kito')
   buildTrayMenu()
+  void refreshTrayMeeting()
+  if (!trayTimer) {
+    trayTimer = setInterval(() => void refreshTrayMeeting(), 60_000)
+  }
   if (process.platform !== 'darwin') tray.on('click', showWindow)
+}
+
+async function refreshTrayMeeting(): Promise<void> {
+  if (!tray) return
+  try {
+    const nowMs = Date.now()
+    const list = (await backend.call('listEvents', [nowMs - 5 * 60_000, nowMs + 24 * 3600_000])) as TrayEvent[]
+    const upcoming = (list || [])
+      .filter((e) => !e.all_day && e.status !== 'CANCELLED' && e.my_status !== 'DECLINED' && e.end > nowMs)
+      .sort((a, b) => a.start - b.start)
+    nextTrayEvent = upcoming[0] ?? null
+  } catch {
+    nextTrayEvent = null
+  }
+  buildTrayMenu()
+}
+
+function formatTrayWhen(startMs: number, nowMs: number): string {
+  const diffMin = Math.round((startMs - nowMs) / 60_000)
+  if (diffMin <= 0) return t('now')
+  if (diffMin < 60) return t('in {n} min', { n: diffMin })
+  return new Date(startMs).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
 
 function setAppMenu(): void {
@@ -454,15 +495,53 @@ function setAppMenu(): void {
 }
 
 function buildTrayMenu(): void {
-  tray?.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: t('Open Kito'), click: showWindow },
-      { label: t('New message'), click: () => (showWindow(), send('command', 'compose')) },
-      { label: t('Sync now'), click: () => void backend.call('syncNow', []).catch(() => undefined) },
-      { type: 'separator' },
-      { label: t('Quit'), click: () => ((quitting = true), app.quit()) },
-    ]),
+  if (!tray) return
+  const nowMs = Date.now()
+  const items: MenuItemConstructorOptions[] = []
+
+  if (nextTrayEvent && nextTrayEvent.end > nowMs) {
+    const ev = nextTrayEvent
+    const summary = (ev.summary || t('(no title)')).slice(0, 36)
+    const when = formatTrayWhen(ev.start, nowMs)
+    items.push({
+      label: `📅 ${summary} — ${when}`,
+      click: () => {
+        showWindow()
+        send('command', 'calendar')
+      },
+    })
+    if (ev.conference_url) {
+      const url = ev.conference_url
+      items.push({
+        label: t('Join meeting'),
+        click: () => void shell.openExternal(url),
+      })
+    }
+    items.push({ type: 'separator' })
+
+    if (process.platform === 'darwin') {
+      const diffMin = Math.round((ev.start - nowMs) / 60_000)
+      if (diffMin <= 15 && diffMin >= -5) {
+        const shortName = summary.length > 14 ? `${summary.slice(0, 13)}…` : summary
+        tray.setTitle(diffMin <= 0 ? ` ${shortName}` : ` ${diffMin}m · ${shortName}`)
+      } else {
+        tray.setTitle('')
+      }
+    }
+  } else if (process.platform === 'darwin') {
+    tray.setTitle('')
+  }
+
+  items.push(
+    { label: t('Open Kito'), click: showWindow },
+    { label: t('New message'), click: () => (showWindow(), send('command', 'compose')) },
+    { label: t('Calendar'), click: () => (showWindow(), send('command', 'calendar')) },
+    { label: t('Sync now'), click: () => void backend.call('syncNow', []).catch(() => undefined) },
+    { type: 'separator' },
+    { label: t('Quit'), click: () => ((quitting = true), app.quit()) },
   )
+
+  tray.setContextMenu(Menu.buildFromTemplate(items))
 }
 
 // ---------- language ----------
