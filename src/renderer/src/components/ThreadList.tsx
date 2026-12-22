@@ -135,6 +135,18 @@ const ThreadRow = memo(function ThreadRow({
             : 'hover:bg-hover'
   return (
     <div
+      draggable={!isDragging}
+      onDragStart={(e) => {
+        if (isDragging) {
+          e.preventDefault()
+          return
+        }
+        const st = useStore.getState()
+        const ids = checked && st.checked.length > 0 ? st.checked : [th.thread_id]
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('application/x-kito-threads', JSON.stringify({ ids }))
+        e.dataTransfer.setData('text/plain', th.subject || '')
+      }}
       onClick={(e) => onOpen(th, e)}
       onContextMenu={(e) => onMenu(th, e)}
       onPointerEnter={() => isDragging && onDragEnter(rowIndex)}

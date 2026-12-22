@@ -126,7 +126,7 @@ export function prepareHtml(m: MessageView, allowRemote: boolean, blockTrackers:
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}">
 <style>
 :root{color-scheme:${plain && dark ? 'dark' : 'light'};}
-html,body{margin:0;padding:0;background:${bg};}
+html,body{margin:0;padding:0;background:${bg};overflow-y:hidden;}
 body{padding:14px 18px;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;font-size:14px;line-height:1.5;color:${fg};overflow-wrap:anywhere;}
 img{max-width:100%;height:auto;}
 table{max-width:100%;}
@@ -161,10 +161,26 @@ export default function MessageFrame({
     const onLoad = () => {
       const doc = frame.contentDocument
       if (!doc) return
-      const measure = () => setHeight(Math.max(40, Math.ceil(doc.documentElement.scrollHeight)))
+      const measure = () => {
+        const h = Math.max(
+          doc.documentElement.scrollHeight,
+          doc.body?.scrollHeight || 0,
+          Math.ceil(doc.body?.getBoundingClientRect().height || 0),
+        )
+        setHeight(Math.max(40, Math.ceil(h)))
+      }
       measure()
       ro = new ResizeObserver(measure)
       ro.observe(doc.documentElement)
+      if (doc.body) {
+        ro.observe(doc.body)
+      }
+      doc.querySelectorAll('img').forEach((img) => {
+        if (!img.complete) {
+          img.addEventListener('load', measure, { once: true })
+          img.addEventListener('error', measure, { once: true })
+        }
+      })
       doc.querySelectorAll('details').forEach((d) => d.addEventListener('toggle', measure))
       doc.addEventListener('click', (e) => {
         const a = (e.target as Element).closest('a')
@@ -187,8 +203,9 @@ export default function MessageFrame({
       ref={ref}
       title={t('message {id}', { id: message.id })}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      scrolling="no"
       srcDoc={prepared.html}
-      className="block w-full rounded-lg border-0"
+      className="block w-full overflow-hidden rounded-lg border-0"
       style={{ height, background: message.html || !dark ? '#fff' : '#1e1e24' }}
     />
   )

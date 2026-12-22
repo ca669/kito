@@ -379,7 +379,12 @@ export const useStore = create<State>((set, get) => ({
   compose(r) {
     const inDialog = get().settings?.composeInDialog ?? true
     const inline = r.inline ?? (!inDialog && (r.mode === 'reply' || r.mode === 'replyall' || r.mode === 'forward'))
-    set({ composer: { ...r, inline, key: Date.now() } })
+    const req: ComposerRequest = { ...r, inline, key: Date.now() }
+    if (!inline && !window.__OCTO_WEB__ && typeof window.octo?.openComposeWindow === 'function') {
+      void window.octo.openComposeWindow(req)
+      return
+    }
+    set({ composer: req })
   },
 
   closeComposer() {

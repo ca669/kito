@@ -151,33 +151,50 @@ function MessageCard({
     { label: t('Show source'), icon: <Code2 size={14} />, onClick: () => void api.messageSource(m.id).then(setSource).catch((e) => toast({ level: 'error', message: errorText(e) })) },
   ]
   const recipients = [...m.to, ...m.cc]
+  const recipientSummary = recipients.slice(0, 2).map((a) => displayName(a)).join(', ') + (recipients.length > 2 ? ` +${recipients.length - 2}` : '')
   return (
-    <div className={cx('rounded-xl border border-line bg-surface', open ? 'shadow-sm' : '')} id={`msg-${m.id}`}>
-      <div className="flex cursor-default items-start gap-3 px-4 py-3 max-md:px-3" onClick={onToggle}>
-        <Avatar addr={m.from} size={36} />
+    <div
+      className={cx(
+        'rounded-2xl border bg-surface transition-colors',
+        open ? 'border-line shadow-[0_1px_3px_rgba(0,0,0,0.04)]' : 'border-line/80 hover:border-line',
+      )}
+      id={`msg-${m.id}`}
+    >
+      <div className={cx('flex cursor-default gap-2.5 px-4 max-md:px-3', open ? 'items-center py-3' : 'items-center py-2.5')} onClick={onToggle}>
+        <Avatar addr={m.from} size={28} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className={cx('truncate font-semibold', !m.seen && 'text-accent')}>{m.is_outgoing ? t('Me') : displayName(m.from)}</span>
-            {!m.is_outgoing && <span className="truncate text-[12px] text-faint max-md:hidden">{m.from.email}</span>}
-            <span className="flex-1" />
-            {m.attachments.some((a) => !a.inline) && <Paperclip size={13} className="text-faint" />}
-            <span className="shrink-0 text-[12px] text-muted" title={fullDate(m.date)}>{open && !narrow ? fullDate(m.date) : listDate(m.date)}</span>
-          </div>
           {open ? (
-            <div className="text-[12.5px] text-muted" onClick={(e) => (e.stopPropagation(), setDetails(!details))}>
-              {t('to {names}', { names: recipients.slice(0, 3).map((a) => displayName(a)).join(', ') + (recipients.length > 3 ? ` +${recipients.length - 3}` : '') })}
-              <ChevronDown size={12} className="ml-0.5 inline" />
+            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[13px]">
+              <span className={cx('truncate font-semibold text-fg', !m.seen && 'text-accent')}>{m.is_outgoing ? t('Me') : displayName(m.from)}</span>
+              {recipients.length > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => (e.stopPropagation(), setDetails(!details))}
+                  className="inline-flex items-center gap-0.5 truncate text-[12.5px] text-faint transition-colors hover:text-fg"
+                >
+                  <span>{t('to {names}', { names: '' }).trim()}</span>
+                  <span className="text-accent hover:underline">{recipientSummary}</span>
+                  <ChevronDown size={11} className="ml-0.5 shrink-0" />
+                </button>
+              )}
             </div>
           ) : (
-            <div className="truncate text-[12.5px] text-muted">{m.snippet}</div>
+            <div className="flex items-baseline gap-2">
+              <span className={cx('shrink-0 text-[13px] font-semibold text-fg', !m.seen && 'text-accent')}>{m.is_outgoing ? t('Me') : displayName(m.from)}</span>
+              <span className="truncate text-[12.5px] text-muted">{m.snippet}</span>
+            </div>
           )}
         </div>
-        {open && (
-          <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
-            <IconButton title={t('Reply (R)')} onClick={() => compose({ mode: 'reply', messageId: m.id, threadId: thread.thread.thread_id })}><Reply size={16} /></IconButton>
-            <IconButton title={t('More')} onClick={(e) => setMenu({ x: e.clientX - 180, y: e.clientY + 10 })}><MoreHorizontal size={16} /></IconButton>
-          </div>
-        )}
+        <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          {m.attachments.some((a) => !a.inline) && <Paperclip size={13} className="text-faint" />}
+          <span className="mr-1 shrink-0 text-[12px] text-faint" title={fullDate(m.date)}>{listDate(m.date)}</span>
+          {open && (
+            <>
+              <IconButton size="sm" title={t('Reply')} onClick={() => compose({ mode: 'reply', messageId: m.id, threadId: thread.thread.thread_id })}><Reply size={15} /></IconButton>
+              <IconButton size="sm" title={t('More')} onClick={(e) => setMenu({ x: e.clientX - 180, y: e.clientY + 10 })}><MoreHorizontal size={15} /></IconButton>
+            </>
+          )}
+        </div>
       </div>
       {open && details && (
         <div className="selectable mx-4 mb-2 rounded-lg bg-surface-2 px-3 py-2 text-[12.5px] leading-relaxed text-muted">
@@ -389,13 +406,15 @@ export default function ThreadView() {
 
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col bg-bg">
-      <div className="titlebar-drag flex h-14 shrink-0 items-center gap-0.5 border-b border-line bg-surface px-3 max-md:px-1">
-        {narrow && <IconButton title={t('Back to list')} onClick={goBack}><ArrowLeft size={18} /></IconButton>}
-        <IconButton title={t('Done (E)')} onClick={() => void act('archive', ids)}><Check size={17} /></IconButton>
-        <IconButton title={thread.pinned ? t('Unpin (S)') : t('Pin (S)')} active={thread.pinned} onClick={() => void act(thread.pinned ? 'unpin' : 'pin', ids)}>{thread.pinned ? <PinOff size={16} /> : <Pin size={16} />}</IconButton>
-        <IconButton title={t('Snooze (H)')} active={!!thread.snoozed_until} onClick={() => useStore.setState({ snoozeFor: ids, pickerMode: 'snooze' })}><Clock size={16} /></IconButton>
-        <IconButton title={t('Set a reminder')} active={!!thread.reminder_at} onClick={() => useStore.setState({ snoozeFor: ids, pickerMode: 'remind' })}><AlarmClock size={16} /></IconButton>
+      <div className="titlebar-drag flex h-12 shrink-0 items-center gap-0.5 bg-bg px-4 max-md:px-2">
+        {narrow && <IconButton size="sm" title={t('Back to list')} onClick={goBack}><ArrowLeft size={17} /></IconButton>}
+        <IconButton size="sm" title={t('Done (E)')} onClick={() => void act('archive', ids)}><Check size={16} /></IconButton>
+        <IconButton size="sm" title={t('Move to Trash (#)')} onClick={() => void act('trash', ids)}><Trash2 size={15} /></IconButton>
+        <IconButton size="sm" title={thread.pinned ? t('Unpin (S)') : t('Pin (S)')} active={thread.pinned} onClick={() => void act(thread.pinned ? 'unpin' : 'pin', ids)}>{thread.pinned ? <PinOff size={15} /> : <Pin size={15} />}</IconButton>
+        <IconButton size="sm" title={t('Snooze (H)')} active={!!thread.snoozed_until} onClick={() => useStore.setState({ snoozeFor: ids, pickerMode: 'snooze' })}><Clock size={15} /></IconButton>
+        <IconButton size="sm" title={t('Set a reminder')} active={!!thread.reminder_at} onClick={() => useStore.setState({ snoozeFor: ids, pickerMode: 'remind' })}><AlarmClock size={15} /></IconButton>
         <IconButton
+          size="sm"
           title={t('Create task or ticket (T)')}
           onClick={() =>
             useStore.setState({
@@ -408,32 +427,39 @@ export default function ThreadView() {
             })
           }
         >
-          <CheckSquare size={16} />
+          <CheckSquare size={15} />
         </IconButton>
-        <IconButton title={t('Move (V)')} onClick={() => useStore.setState({ moveFor: ids })}><FolderInput size={16} /></IconButton>
-        <IconButton title={t('Move to Trash (#)')} onClick={() => void act('trash', ids)}><Trash2 size={16} /></IconButton>
-        <IconButton title={t('More')} onClick={(e) => setMore({ x: e.clientX, y: e.clientY + 12 })}><MoreHorizontal size={16} /></IconButton>
+        <IconButton size="sm" title={t('Move (V)')} onClick={() => useStore.setState({ moveFor: ids })}><FolderInput size={15} /></IconButton>
+        <button
+          type="button"
+          title={t('Summarize')}
+          onClick={() => setSummaryFor(summaryFor === thread.thread_id ? null : thread.thread_id)}
+          className={cx(
+            'inline-flex h-7 items-center rounded-lg px-2 text-[12.5px] font-semibold transition-colors',
+            summaryFor === thread.thread_id ? 'bg-accent-soft text-accent' : 'text-accent hover:bg-accent-soft',
+          )}
+        >
+          +ai
+        </button>
+        <IconButton size="sm" title={t('More')} onClick={(e) => setMore({ x: e.clientX, y: e.clientY + 12 })}><MoreHorizontal size={15} /></IconButton>
         <span className="flex-1" />
-        {thread.snoozed_until && <span className="mr-2 flex max-md:hidden items-center gap-1 text-[12px] text-muted"><Clock size={13} /> {formatWhen(thread.snoozed_until)} <button title={t('Cancel snooze')} onClick={() => void act('unsnooze', ids)}><Undo2 size={13} /></button></span>}
-        {thread.reminder_at && <span className="mr-2 flex max-md:hidden items-center gap-1 text-[12px] text-muted"><AlarmClock size={13} /> {formatWhen(thread.reminder_at)} <button title={t('Remove reminder')} onClick={() => void act('unremind', ids)}><X size={13} /></button></span>}
+        {thread.snoozed_until && <span className="mr-2 flex max-md:hidden items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-[11.5px] text-muted"><Clock size={12} /> {formatWhen(thread.snoozed_until)} <button title={t('Cancel snooze')} onClick={() => void act('unsnooze', ids)}><Undo2 size={12} /></button></span>}
+        {thread.reminder_at && <span className="mr-2 flex max-md:hidden items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-[11.5px] text-muted"><AlarmClock size={12} /> {formatWhen(thread.reminder_at)} <button title={t('Remove reminder')} onClick={() => void act('unremind', ids)}><X size={12} /></button></span>}
       </div>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-5 max-md:px-2.5 max-md:py-3">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-1 max-md:px-2.5 max-md:py-2">
         <div className="mx-auto max-w-[920px]">
-          <div className="mb-3 flex items-start gap-3">
-            <h1 className="selectable flex-1 text-[19px] font-semibold leading-snug">{thread.subject}</h1>
-            {summaryFor !== thread.thread_id && (
-              <Button size="sm" variant="soft" onClick={() => setSummaryFor(thread.thread_id)}>
-                <Sparkles size={13} className="text-accent" /> {t('Summarize')}
-              </Button>
-            )}
-          </div>
-          <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[12px]">
-            <span className="rounded-md px-1.5 py-0.5 text-white" style={{ background: `var(--${thread.category || 'people'})` }}>
-              {({ people: t('People'), notification: t('Notifications'), newsletter: t('Newsletters') } as Record<string, string>)[thread.category || 'people']}
-            </span>
-            <span className="text-muted">{thread.account_email}</span>
-            {thread.labels.map((l) => <span key={l} className="rounded-md border border-line px-1.5 py-0.5 text-muted">{l}</span>)}
+          <div className="mb-2.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 px-0.5">
+            <h1 className="selectable text-[16px] font-semibold leading-snug tracking-tight text-fg">{thread.subject}</h1>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 font-medium text-muted ring-1 ring-line/80"
+              >
+                <span className="h-1.5 w-1.5 rounded-full" style={{ background: `var(--${thread.category || 'people'})` }} />
+                {({ people: t('People'), notification: t('Notifications'), newsletter: t('Newsletters') } as Record<string, string>)[thread.category || 'people']}
+              </span>
+              {thread.labels.map((l) => <span key={l} className="rounded-full bg-surface px-2 py-0.5 text-muted ring-1 ring-line/80">{l}</span>)}
+            </div>
           </div>
           {summaryFor === thread.thread_id && <AutoSummary threadId={thread.thread_id} onClose={() => setSummaryFor(null)} />}
 

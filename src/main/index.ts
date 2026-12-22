@@ -15,6 +15,9 @@ import { type Backend, LocalBackend, loadRemoteConfig, RemoteBackend, remoteConf
 
 const PROTOCOL = 'kito-mail'
 let win: BrowserWindow | null = null
+const childWindows = new Set<BrowserWindow>()
+const composeRequests = new Map<string, unknown>()
+let composeSeq = 0
 let tray: Tray | null = null
 let quitting = false
 let pendingDeepLink: string | null = null
@@ -124,8 +127,29 @@ function createWindow(show = true): void {
   win.on('closed', () => {
     win = null
   })
-  // every link from an e-mail or the UI opens in the default browser, never inside the app
-  win.webContents.setWindowOpenHandler(({ url }) => {
+  // every link from an e-mail or the UI opens in the default browser; internal kito-modal:* windows open as native dialogs
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    if (frameName.startsWith('kito-modal:') && (!url || url === 'about:blank')) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          icon: iconPath() || undefined,
+          autoHideMenuBar: true,
+          backgroundColor: '#ffffff',
+          minimizable: false,
+          maximizable: false,
+          ...(process.platform === 'darwin'
+            ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 15 } }
+            : {}),
+          webPreferences: {
+            contextIsolation: true,
+            sandbox: false,
+            nodeIntegration: false,
+            spellcheck: true,
+          },
+        },
+      }
+    }
     if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
@@ -186,6 +210,73 @@ function showWindow(): void {
 
 function send(channel: string, payload: unknown): void {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
+  if (channel === 'core-event') {
+    for (const cw of childWindows) {
+      if (!cw.isDestroyed()) cw.webContents.send(channel, payload)
+    }
+  }
+}
+
+function openComposeWindow(req: unknown): void {
+  const id = `c${++composeSeq}`
+  composeRequests.set(id, req)
+  const icon = iconPath()
+  const child = new BrowserWindow({
+    width: 820,
+    height: 640,
+    minWidth: 540,
+    minHeight: 420,
+    show: false,
+    title: t('New message'),
+    icon: icon || undefined,
+    backgroundColor: '#ffffff',
+    autoHideMenuBar: true,
+    ...(process.platform === 'darwin'
+      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 15 } }
+      : {}),
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      sandbox: false,
+      nodeIntegration: false,
+      spellcheck: true,
+      webviewTag: false,
+    },
+  })
+  childWindows.add(child)
+  child.webContents.session.setSpellCheckerLanguages(['pl', 'en-US'])
+  child.once('ready-to-show', () => child.show())
+  child.on('closed', () => {
+    childWindows.delete(child)
+    composeRequests.delete(id)
+  })
+  child.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  child.webContents.on('will-navigate', (e, url) => {
+    if (url !== child.webContents.getURL()) {
+      e.preventDefault()
+      if (/^(https?|mailto):/i.test(url)) void shell.openExternal(url)
+    }
+  })
+  child.webContents.on('context-menu', (_e, params) => {
+    const items: MenuItemConstructorOptions[] = []
+    for (const s of params.dictionarySuggestions.slice(0, 5)) items.push({ label: s, click: () => child.webContents.replaceMisspelling(s) })
+    if (params.misspelledWord) items.push({ label: t('Add to dictionary'), click: () => child.webContents.session.addWordToSpellCheckerDictionary(params.misspelledWord) }, { type: 'separator' })
+    if (params.linkURL) items.push({ label: t('Copy link'), click: () => clipboard.writeText(params.linkURL) })
+    if (params.isEditable) items.push({ role: 'cut', label: t('Cut') }, { role: 'copy', label: t('Copy') }, { role: 'paste', label: t('Paste') }, { role: 'pasteAndMatchStyle', label: t('Paste as plain text') })
+    else if (params.selectionText) items.push({ role: 'copy', label: t('Copy') })
+    if (items.length) Menu.buildFromTemplate(items).popup()
+  })
+
+  if (process.env.ELECTRON_RENDERER_URL) {
+    const u = new URL(process.env.ELECTRON_RENDERER_URL)
+    u.searchParams.set('composeWindow', id)
+    void child.loadURL(u.toString())
+  } else {
+    void child.loadFile(path.join(__dirname, '../renderer/index.html'), { query: { composeWindow: id } })
+  }
 }
 
 function openDeepLink(link: string): void {
@@ -315,8 +406,9 @@ function registerIpc(): void {
     return true
   })
 
-  ipcMain.handle('pick-files', async () => {
-    const r = await dialog.showOpenDialog(win!, { properties: ['openFile', 'multiSelections'] })
+  ipcMain.handle('pick-files', async (e) => {
+    const target = BrowserWindow.fromWebContents(e.sender) || win!
+    const r = await dialog.showOpenDialog(target, { properties: ['openFile', 'multiSelections'] })
     return r.canceled ? [] : r.filePaths.map((p) => ({ filename: path.basename(p), path: p, size: fs.statSync(p).size }))
   })
 
@@ -377,10 +469,13 @@ function registerIpc(): void {
     else win.setOverlayIcon(nativeImage.createFromDataURL(dataUrl), tp(count, '{n} unread', '{n} unread'))
   })
   ipcMain.handle('set-login-item', (_e, on: boolean) => setLaunchAtLogin(on))
-  ipcMain.handle('window', (_e, cmd: 'minimize' | 'close' | 'reload') => {
-    if (cmd === 'minimize') win?.minimize()
-    if (cmd === 'close') win?.close()
-    if (cmd === 'reload') win?.reload()
+  ipcMain.handle('open-compose-window', (_e, req: unknown) => openComposeWindow(req))
+  ipcMain.handle('get-compose-request', (_e, id: string) => composeRequests.get(id) ?? null)
+  ipcMain.handle('window', (e, cmd: 'minimize' | 'close' | 'reload') => {
+    const target = BrowserWindow.fromWebContents(e.sender) || win
+    if (cmd === 'minimize') target?.minimize()
+    if (cmd === 'close') target?.close()
+    if (cmd === 'reload') target?.reload()
   })
 }
 
@@ -494,7 +589,19 @@ function setAppMenu(): void {
       { role: 'appMenu' },
       { role: 'fileMenu' },
       { role: 'editMenu' },
-      { role: 'viewMenu' },
+      {
+        label: 'View',
+        submenu: [
+          { role: 'forceReload' },
+          { role: 'toggleDevTools' },
+          { type: 'separator' },
+          { role: 'resetZoom' },
+          { role: 'zoomIn' },
+          { role: 'zoomOut' },
+          { type: 'separator' },
+          { role: 'togglefullscreen' },
+        ],
+      },
       { role: 'windowMenu' },
     ]),
   )

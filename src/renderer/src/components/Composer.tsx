@@ -3,7 +3,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import DOMPurify from 'dompurify'
 import {
-  AlarmClock, Bold, ChevronDown, Clock, FileText, Italic, Link2, List, ListOrdered, Lock, LockOpen, Maximize2, Minimize2, Paperclip, Quote, RemoveFormatting,
+  AlarmClock, Bold, ChevronsUpDown, Clock, FileText, Italic, Link2, List, ListOrdered, Lock, LockOpen, Maximize2, Minimize2, Paperclip, Quote, RemoveFormatting,
   Send, Signature, Sparkles, Strikethrough, Trash2, Underline as UnderlineIcon, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -29,7 +29,21 @@ function parseOne(s: string): Address | null {
   return null
 }
 
-function RecipientInput({ label, value, onChange, autoFocus }: { label: string; value: Address[]; onChange: (v: Address[]) => void; autoFocus?: boolean }) {
+function RecipientInput({
+  label,
+  placeholder,
+  value,
+  onChange,
+  autoFocus,
+  hideLabelWhenEmpty,
+}: {
+  label: string
+  placeholder?: string
+  value: Address[]
+  onChange: (v: Address[]) => void
+  autoFocus?: boolean
+  hideLabelWhenEmpty?: boolean
+}) {
   const [text, setText] = useState('')
   const [sugg, setSugg] = useState<Contact[]>([])
   const [hi, setHi] = useState(0)
@@ -56,18 +70,20 @@ function RecipientInput({ label, value, onChange, autoFocus }: { label: string; 
     setText('')
     setSugg([])
   }
+  const showLabel = !hideLabelWhenEmpty || value.length > 0 || text.length > 0
   return (
-    <div className="relative flex min-h-9 flex-wrap items-center gap-1 border-b border-line px-3 py-1">
-      <span className="w-12 shrink-0 text-[12.5px] text-muted">{label}</span>
+    <div className="relative flex min-h-8 flex-wrap items-center gap-1.5 py-0.5">
+      {showLabel && <span className="shrink-0 text-[13px] text-faint">{label}</span>}
       {value.map((a) => (
-        <span key={a.email} title={a.email} className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-0.5 text-[12.5px] text-accent">
+        <span key={a.email} title={a.email} className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-[12.5px] font-medium text-accent">
           {displayName(a)}
-          <button onClick={() => onChange(value.filter((v) => v.email !== a.email))}><X size={11} /></button>
+          <button onClick={() => onChange(value.filter((v) => v.email !== a.email))} className="hover:opacity-70"><X size={11} /></button>
         </span>
       ))}
       <input
         autoFocus={autoFocus}
         value={text}
+        placeholder={value.length === 0 ? placeholder : undefined}
         onChange={(e) => {
           const v = e.target.value
           if (/[,;]$/.test(v) && commit(v)) return
@@ -92,10 +108,10 @@ function RecipientInput({ label, value, onChange, autoFocus }: { label: string; 
           } else if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1))
         }}
         onBlur={() => setTimeout(() => (commit(), setSugg([])), 150)}
-        className="h-7 min-w-[140px] flex-1 bg-transparent text-[13.5px] outline-none"
+        className="h-7 min-w-[140px] flex-1 bg-transparent text-[13.5px] text-fg outline-none placeholder:text-faint"
       />
       {sugg.length > 0 && (
-        <div className="absolute left-14 top-full z-30 mt-1 w-[360px] max-w-[calc(100vw-80px)] overflow-hidden rounded-xl border border-line bg-surface py-1" style={{ boxShadow: 'var(--shadow)' }}>
+        <div className="absolute left-0 top-full z-30 mt-1 w-[360px] max-w-[calc(100vw-80px)] overflow-hidden rounded-xl border border-line bg-surface py-1" style={{ boxShadow: 'var(--shadow)' }}>
           {sugg.map((c, i) => (
             <button key={c.email} onMouseDown={(e) => (e.preventDefault(), pick(c))} className={cx('flex w-full flex-col px-3 py-1.5 text-left', i === hi ? 'bg-accent-soft' : 'hover:bg-hover')}>
               <span className="text-[13px]">{c.name || c.email}</span>
@@ -155,8 +171,16 @@ function WhenMenu({ kind, anchor, onPick, onClose }: { kind: 'send' | 'remind'; 
   return <Menu items={items} anchor={anchor} onClose={onClose} />
 }
 
-export default function Composer({ request }: { request: ComposerRequest }) {
+export default function Composer({ request, standalone = false }: { request: ComposerRequest; standalone?: boolean }) {
   const { closeComposer, toast, settings } = useStore()
+  const isMacStandalone = standalone && typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
+  const finish = () => {
+    if (standalone) {
+      void window.octo.windowCmd('close')
+    } else {
+      closeComposer()
+    }
+  }
   const [draft, setDraft] = useState<DraftView | null>(null)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState<Address[]>([])
@@ -172,10 +196,10 @@ export default function Composer({ request }: { request: ComposerRequest }) {
   const [saving, setSaving] = useState(false)
   const [sending, setSending] = useState(false)
   const [aiBusy, setAiBusy] = useState(false)
-  const [menus, setMenus] = useState<{ which: 'send' | 'remind' | 'ai' | 'tpl' | 'pgp'; x: number; y: number; placement: 'up' } | null>(null)
-  const openMenu = (which: 'send' | 'remind' | 'ai' | 'tpl' | 'pgp', el: HTMLElement) => {
+  const [menus, setMenus] = useState<{ which: 'send' | 'remind' | 'ai' | 'tpl' | 'pgp' | 'from'; x: number; y: number; placement: 'down' | 'up' } | null>(null)
+  const openMenu = (which: 'send' | 'remind' | 'ai' | 'tpl' | 'pgp' | 'from', el: HTMLElement, placement: 'down' | 'up' = 'down') => {
     const r = el.getBoundingClientRect()
-    setMenus({ which, x: r.left, y: r.top, placement: 'up' })
+    setMenus({ which, x: r.left, y: placement === 'down' ? r.bottom + 6 : r.top, placement })
   }
   const [pgpMode, setPgpMode] = useState<'off' | 'sign' | 'encrypt'>('off')
   const [pgpStatus, setPgpStatus] = useState<{ canSign: boolean; canEncrypt: boolean; missingRecipients: string[] }>({
@@ -249,7 +273,7 @@ export default function Composer({ request }: { request: ComposerRequest }) {
         setTimeout(() => editor?.commands.focus(request.mode === 'new' ? undefined : 'start'), 30)
       } catch (e) {
         toast({ level: 'error', message: errorText(e) })
-        closeComposer()
+        finish()
       }
     })()
     return () => {
@@ -309,7 +333,7 @@ export default function Composer({ request }: { request: ComposerRequest }) {
       if (discardIfEmpty && isEmpty() && request.mode !== 'edit') await api.deleteDraft(draft.id).catch(() => undefined)
       else if (dirty.current) await save()
     }
-    closeComposer()
+    finish()
   }
 
   const discard = async () => {
@@ -317,7 +341,7 @@ export default function Composer({ request }: { request: ComposerRequest }) {
     if (saveTimer.current) clearTimeout(saveTimer.current)
     dirty.current = false
     if (draft) await api.deleteDraft(draft.id).catch(() => undefined)
-    closeComposer()
+    finish()
   }
 
   const addFiles = async (files: File[]) => {
@@ -356,7 +380,7 @@ export default function Composer({ request }: { request: ComposerRequest }) {
       await api.saveDraft(collect())
       dirty.current = false
       const d = await api.sendDraft(draft.id, { sendAt, remindAt: remindAt ?? undefined })
-      closeComposer()
+      finish()
       const id = d.id
       const reopen = async () => {
         try {
@@ -465,9 +489,14 @@ export default function Composer({ request }: { request: ComposerRequest }) {
     ? /<(p|div|br|table|ul|ol|li|h[1-6])\b/i.test(activeSignature.html)
     : false
 
+  const padX = request.inline ? 'px-5' : 'px-10 max-md:px-4'
+
   const body = (
     <div
-      className={cx('flex flex-col overflow-hidden rounded-xl border bg-surface', dragOver ? 'border-accent' : 'border-line', request.inline ? 'shadow-sm' : 'h-full max-md:rounded-none max-md:border-0')}
+      className={cx(
+        'flex flex-col overflow-hidden bg-surface',
+        standalone ? 'h-full' : cx('rounded-2xl border', dragOver ? 'border-accent' : 'border-line', request.inline ? 'shadow-sm' : 'h-full max-md:rounded-none max-md:border-0'),
+      )}
       onDragOver={(e) => (e.preventDefault(), setDragOver(true))}
       onDragLeave={() => setDragOver(false)}
       onDrop={(e) => {
@@ -486,85 +515,65 @@ export default function Composer({ request }: { request: ComposerRequest }) {
         }
       }}
     >
-      <div className="flex items-center gap-2 border-b border-line px-3 py-1.5">
-        <span className="text-[12.5px] text-muted">{t('From')}</span>
-        <select value={from} onChange={(e) => setFrom(e.target.value)} className="h-7 flex-1 rounded-md bg-transparent text-[13px] outline-none">
-          {identities.map((i) => (
-            <option key={i.email} value={i.email}>{i.name ? `${i.name} <${i.email}>` : i.email}</option>
-          ))}
-        </select>
-        {saving ? <span className="text-[11.5px] text-faint">{t('Saving…')}</span> : draft ? <span className="text-[11.5px] text-faint">{t('Saved')}</span> : <Spinner />}
-        {!request.inline && <IconButton size="sm" title={expanded ? t('Shrink') : t('Expand')} onClick={() => setExpanded(!expanded)}>{expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</IconButton>}
-        <IconButton size="sm" title={t('Close (saves the draft)')} onClick={() => void close()}><X size={15} /></IconButton>
-      </div>
-      <div className="relative">
-        <RecipientInput label={t('To')} value={to} onChange={setTo} autoFocus={request.mode === 'new' && !request.prefill?.to?.length} />
-        {!showCc && (
-          <button className="absolute right-3 top-2 text-[12px] text-muted hover:text-fg" onClick={() => setShowCc(true)}>{t('Cc / Bcc')}</button>
+      {/* Spark-style minimal top action bar */}
+      <div className={cx('flex items-center gap-1 py-2.5 pr-4', standalone ? 'titlebar-drag' : '', isMacStandalone ? 'pl-[78px]' : 'pl-4')}>
+        {!standalone && (
+          <IconButton size="sm" title={t('Close (saves the draft)')} onClick={() => void close()}><X size={15} /></IconButton>
         )}
-      </div>
-      {showCc && <RecipientInput label={t('Cc')} value={cc} onChange={setCc} />}
-      {showCc && <RecipientInput label={t('Bcc')} value={bcc} onChange={setBcc} />}
-      <input
-        value={subject}
-        onChange={(e) => setSubject(e.target.value)}
-        placeholder={t('Subject')}
-        className="h-10 border-b border-line bg-transparent px-3 text-[14px] font-medium outline-none placeholder:font-normal placeholder:text-faint"
-      />
-      <div className={cx('min-h-0 flex-1 overflow-y-auto px-4 py-3', request.inline ? 'max-h-[460px]' : '')} onClick={() => editor?.commands.focus()}>
-        <EditorContent editor={editor} />
-        {signature && activeSignatureHtml && (
-          <div
-            className="mt-4 select-none border-t border-dashed border-line pt-2 text-[13px] text-muted [&_a]:text-accent [&_a]:underline"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-1 text-[12px] text-faint">-- </div>
-            <div
-              className={signatureHasBlockHtml ? undefined : 'whitespace-pre-wrap'}
-              dangerouslySetInnerHTML={{ __html: activeSignatureHtml }}
-            />
-          </div>
+        {!standalone && !request.inline && (
+          <IconButton size="sm" title={expanded ? t('Shrink') : t('Expand')} onClick={() => setExpanded(!expanded)}>
+            {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          </IconButton>
         )}
-        {(request.mode === 'reply' || request.mode === 'replyall' || request.mode === 'forward' || draft?.reply_to_message_id || draft?.forward_of_message_id) && (
-          <div className="mt-1 select-none text-[12px] text-faint">{draft?.reply_kind === 'forward' || request.mode === 'forward' ? t('The forwarded message (with attachments) will be included') : t('The conversation history will be included as a quote')}</div>
-        )}
-      </div>
-      {attachments.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 border-t border-line px-3 py-2">
-          {attachments.map((a, i) => (
-            <span key={a.path + i} className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2 py-1 text-[12px]">
-              <FileText size={13} className="text-muted" /> {a.filename} {a.size ? <span className="text-faint">{fileSize(a.size)}</span> : null}
-              <button onClick={() => setAttachments(attachments.filter((_, j) => j !== i))}><X size={12} /></button>
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="flex items-center gap-1 border-t border-line px-2 py-1.5">
-        <div className="flex items-center">
-          <Button variant="primary" className="rounded-r-none" disabled={sending || !draft} onClick={() => void send()} title={t('Send (Ctrl+Enter)')}>
-            {sending ? <Spinner /> : <Send size={14} />} {t('Send')}
-          </Button>
-          <Button variant="primary" className="rounded-l-none border-l border-white/25 px-2" disabled={sending || !draft} title={t('Send later')} onClick={(e) => openMenu('send', e.currentTarget)}>
-            <ChevronDown size={14} />
-          </Button>
-        </div>
-        <IconButton title={remindAt ? t('I’ll remind you {when} if no one replies', { when: formatWhen(remindAt) }) : t('Remind me if no reply')} active={!!remindAt} onClick={(e) => (remindAt ? setRemindAt(null) : openMenu('remind', e.currentTarget))}>
-          <AlarmClock size={16} />
+        <span className="ml-1 text-[11.5px] text-faint">
+          {saving ? t('Saving…') : draft ? t('Saved') : <Spinner />}
+        </span>
+
+        <span className="flex-1" />
+
+        <button
+          type="button"
+          title={t('AI: write and edit')}
+          onClick={(e) => openMenu('ai', e.currentTarget)}
+          className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[12.5px] font-semibold text-accent transition-colors hover:bg-accent-soft"
+        >
+          {aiBusy ? <Spinner className="h-3.5 w-3.5" /> : '+ai'}
+        </button>
+        <IconButton size="sm" title={t('Attach files')} onClick={async () => setAttachments([...attachments, ...(await window.octo.pickFiles())])}>
+          <Paperclip size={15} />
         </IconButton>
-        {/* text formatting does not fit next to the other tools on a phone */}
-        <div className="contents max-md:hidden">
-          <div className="mx-1 h-5 w-px bg-line" />
-          <Toolbar editor={editor} />
-        </div>
-        <div className="mx-1 h-5 w-px bg-line" />
-        <IconButton title={t('Attach files')} onClick={async () => setAttachments([...attachments, ...(await window.octo.pickFiles())])}><Paperclip size={16} /></IconButton>
-        <IconButton title={t('Templates')} onClick={async (e) => {
-          const el = e.currentTarget
-          setTemplates(await api.listTemplates())
-          openMenu('tpl', el)
-        }}><FileText size={16} /></IconButton>
-        <IconButton title={signature ? t('Turn off signature') : t('Turn on signature')} active={signature} onClick={() => setSignature(!signature)}><Signature size={16} /></IconButton>
         <IconButton
+          size="sm"
+          title={t('Templates')}
+          onClick={async (e) => {
+            const el = e.currentTarget
+            setTemplates(await api.listTemplates())
+            openMenu('tpl', el)
+          }}
+        >
+          <FileText size={15} />
+        </IconButton>
+        <IconButton
+          size="sm"
+          title={remindAt ? t('I’ll remind you {when} if no one replies', { when: formatWhen(remindAt) }) : t('Remind me if no reply')}
+          active={!!remindAt}
+          onClick={(e) => (remindAt ? setRemindAt(null) : openMenu('remind', e.currentTarget))}
+        >
+          <AlarmClock size={15} />
+        </IconButton>
+        <IconButton
+          size="sm"
+          title={t('Send later')}
+          disabled={sending || !draft}
+          onClick={(e) => openMenu('send', e.currentTarget)}
+        >
+          <Clock size={15} />
+        </IconButton>
+        <IconButton size="sm" title={signature ? t('Turn off signature') : t('Turn on signature')} active={signature} onClick={() => setSignature(!signature)}>
+          <Signature size={15} />
+        </IconButton>
+        <IconButton
+          size="sm"
           title={pgpMode === 'encrypt' ? t('OpenPGP: Encrypt & sign') : pgpMode === 'sign' ? t('OpenPGP: Sign only') : t('OpenPGP encryption')}
           active={pgpMode !== 'off'}
           onClick={async (e) => {
@@ -574,18 +583,136 @@ export default function Composer({ request }: { request: ComposerRequest }) {
             openMenu('pgp', el)
           }}
         >
-          {pgpMode !== 'off' ? <Lock size={15} className="text-success" /> : <LockOpen size={15} />}
+          {pgpMode !== 'off' ? <Lock size={14} className="text-success" /> : <LockOpen size={14} />}
         </IconButton>
-        <IconButton title={t('AI: write and edit')} onClick={(e) => openMenu('ai', e.currentTarget)}>
-          {aiBusy ? <Spinner /> : <Sparkles size={16} className="text-accent" />}
-        </IconButton>
-        <span className="flex-1" />
-        {remindAt && <span className="flex items-center gap-1 text-[11.5px] text-accent max-md:hidden"><Clock size={12} /> {t('reminder {when}', { when: formatWhen(remindAt) })}</span>}
-        <IconButton title={t('Delete draft')} onClick={() => void discard()}><Trash2 size={15} /></IconButton>
+
+        <div className="mx-1.5 h-5 w-px bg-line/80" />
+
+        <button
+          type="button"
+          onClick={(e) => identities.length > 1 && openMenu('from', e.currentTarget)}
+          className={cx(
+            'flex items-center gap-1.5 rounded-lg px-2 py-1 text-right transition-colors max-sm:hidden',
+            identities.length > 1 ? 'hover:bg-hover' : 'cursor-default',
+          )}
+          title={from}
+        >
+          <div className="leading-tight">
+            <div className="max-w-[200px] truncate text-[12px] font-medium text-fg">{from || activeIdentity?.email}</div>
+            {activeIdentity?.name && (
+              <div className="max-w-[200px] truncate text-[9.5px] uppercase tracking-wider text-faint">{activeIdentity.name}</div>
+            )}
+          </div>
+          {identities.length > 1 && <ChevronsUpDown size={12} className="shrink-0 text-faint" />}
+        </button>
+
+        <Button
+          variant="primary"
+          size="sm"
+          className="ml-1 rounded-lg px-3"
+          disabled={sending || !draft}
+          onClick={() => void send()}
+          title={t('Send (Ctrl+Enter)')}
+        >
+          {sending ? <Spinner /> : <Send size={13} />}
+          <span>{t('Send')}</span>
+        </Button>
       </div>
+
+      {/* Airy, borderless compose canvas */}
+      <div
+        className={cx('min-h-0 flex-1 overflow-y-auto pb-6 pt-3', padX, request.inline ? 'max-h-[480px]' : '')}
+        onClick={() => editor?.commands.focus()}
+      >
+        <div onClick={(e) => e.stopPropagation()}>
+          <input
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder={t('Subject')}
+            className="mb-1.5 w-full bg-transparent text-[21px] font-bold tracking-tight text-fg outline-none placeholder:text-faint/60"
+          />
+          <div className="relative mb-3">
+            <RecipientInput
+              label={t('To')}
+              placeholder={showCc ? t('To') : `${t('To')}, ${t('Cc')}, ${t('Bcc')}`}
+              value={to}
+              onChange={setTo}
+              autoFocus={request.mode === 'new' && !request.prefill?.to?.length}
+              hideLabelWhenEmpty={!showCc}
+            />
+            {!showCc && (
+              <button
+                type="button"
+                className="absolute right-0 top-1.5 text-[12px] text-faint transition-colors hover:text-fg"
+                onClick={() => setShowCc(true)}
+              >
+                {t('Cc / Bcc')}
+              </button>
+            )}
+            {showCc && <RecipientInput label={t('Cc')} value={cc} onChange={setCc} />}
+            {showCc && <RecipientInput label={t('Bcc')} value={bcc} onChange={setBcc} />}
+          </div>
+        </div>
+
+        <div className="min-h-[80px] text-[14px] leading-relaxed">
+          <EditorContent editor={editor} />
+        </div>
+
+        {signature && activeSignatureHtml && (
+          <div
+            className="mt-5 select-none text-[13.5px] text-fg [&_a]:text-accent [&_a]:underline"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className={signatureHasBlockHtml ? undefined : 'whitespace-pre-wrap'}
+              dangerouslySetInnerHTML={{ __html: activeSignatureHtml }}
+            />
+          </div>
+        )}
+        {(request.mode === 'reply' || request.mode === 'replyall' || request.mode === 'forward' || draft?.reply_to_message_id || draft?.forward_of_message_id) && (
+          <div className="mt-4 select-none text-[12px] text-faint">{draft?.reply_kind === 'forward' || request.mode === 'forward' ? t('The forwarded message (with attachments) will be included') : t('The conversation history will be included as a quote')}</div>
+        )}
+      </div>
+
+      {attachments.length > 0 && (
+        <div className={cx('flex flex-wrap gap-1.5 border-t border-line/70 py-2', padX)}>
+          {attachments.map((a, i) => (
+            <span key={a.path + i} className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2 py-1 text-[12px]">
+              <FileText size={13} className="text-muted" /> {a.filename} {a.size ? <span className="text-faint">{fileSize(a.size)}</span> : null}
+              <button onClick={() => setAttachments(attachments.filter((_, j) => j !== i))}><X size={12} /></button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Quiet bottom bar: formatting + reminder pill + trash */}
+      <div className="flex items-center gap-1 border-t border-line/60 px-4 py-1.5">
+        <div className="contents max-md:hidden">
+          <Toolbar editor={editor} />
+        </div>
+        <span className="flex-1" />
+        {remindAt && (
+          <span className="mr-2 flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11.5px] font-medium text-accent max-md:hidden">
+            <Clock size={12} /> {t('reminder {when}', { when: formatWhen(remindAt) })}
+          </span>
+        )}
+        <IconButton size="sm" title={t('Delete draft')} onClick={() => void discard()} className="text-muted hover:text-danger">
+          <Trash2 size={15} />
+        </IconButton>
+      </div>
+
       <WhenMenu kind="send" anchor={menus?.which === 'send' ? menus : null} onClose={() => setMenus(null)} onPick={(ts) => void send(ts)} />
       <WhenMenu kind="remind" anchor={menus?.which === 'remind' ? menus : null} onClose={() => setMenus(null)} onPick={(ts) => (setRemindAt(ts), (dirty.current = true))} />
       <Menu items={aiItems} anchor={menus?.which === 'ai' ? menus : null} onClose={() => setMenus(null)} />
+      <Menu
+        items={identities.map((i) => ({
+          label: i.name ? `${i.name} <${i.email}>` : i.email,
+          hint: i.email.toLowerCase() === from.toLowerCase() ? '✓' : undefined,
+          onClick: () => setFrom(i.email),
+        }))}
+        anchor={menus?.which === 'from' ? menus : null}
+        onClose={() => setMenus(null)}
+      />
       <Menu
         items={[
           {
@@ -630,6 +757,9 @@ export default function Composer({ request }: { request: ComposerRequest }) {
     </div>
   )
 
+  if (standalone) {
+    return <div className="h-full w-full">{body}</div>
+  }
   if (request.inline) return <div className="anim-in">{body}</div>
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/25" onMouseDown={() => !isNarrow() && void close()}>

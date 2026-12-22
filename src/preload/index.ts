@@ -36,6 +36,8 @@ const api = {
   skillsRemove: (target: 'claude' | 'codex' | 'antigravity') => ipcRenderer.invoke('skills-remove', target),
   setBadge: (dataUrl: string | null, count: number) => ipcRenderer.invoke('set-badge', dataUrl, count),
   setLoginItem: (on: boolean) => ipcRenderer.invoke('set-login-item', on),
+  openComposeWindow: (req: unknown) => ipcRenderer.invoke('open-compose-window', req),
+  getComposeRequest: (id: string) => ipcRenderer.invoke('get-compose-request', id),
   windowCmd: (cmd: 'minimize' | 'close' | 'reload') => ipcRenderer.invoke('window', cmd),
   // home server
   serverStatus: () => ipcRenderer.invoke('server-status'),

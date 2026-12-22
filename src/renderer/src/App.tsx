@@ -1,5 +1,5 @@
 import { PenSquare } from 'lucide-react'
-import { Component, type ErrorInfo, lazy, type ReactNode, Suspense, useEffect, useRef } from 'react'
+import { Component, type ErrorInfo, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import CommandPalette from './components/CommandPalette'
 import Composer from './components/Composer'
 import { MovePicker, SnoozePicker } from './components/Pickers'
@@ -11,7 +11,8 @@ import Toasts from './components/Toasts'
 import { PromptHost, Spinner } from './components/ui'
 import { api } from './lib/api'
 import { useNarrow } from './lib/narrow'
-import { useStore } from './lib/store'
+import { applyTheme, type ComposerRequest, useStore } from './lib/store'
+import { syncLanguage } from './lib/lang'
 import { t } from '../../shared/i18n'
 import AccountWizard from './views/AccountWizard'
 import AskView from './views/AskView'
@@ -51,6 +52,16 @@ function useShortcuts() {
         st.setView('mail')
         st.setSearchOpen(true)
         requestAnimationFrame(() => document.getElementById('octo-search')?.focus())
+        return
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r' && !e.shiftKey && !e.altKey) {
+        if (st.view === 'mail' && !st.palette && !st.snoozeFor && !st.moveFor && !(st.composer && !st.composer.inline)) {
+          const sel = st.threads.find((t) => t.thread_id === st.selected)
+          if (sel) {
+            e.preventDefault()
+            st.compose({ mode: 'reply', messageId: sel.latest_message_id, threadId: sel.thread_id })
+          }
+        }
         return
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isTyping(e)) {
@@ -107,7 +118,7 @@ function useShortcuts() {
         case 'm': if (sel) void st.act(sel.muted ? 'unmute' : 'mute'); return
         case 'x': if (sel) st.toggleCheck(sel.thread_id); return
         case '!': if (st.targets().length) void st.act('spam'); return
-        case 'r': if (sel) st.compose({ mode: 'reply', messageId: sel.latest_message_id, threadId: sel.thread_id }); return
+        case 'r': if (sel) st.compose({ mode: 'replyall', messageId: sel.latest_message_id, threadId: sel.thread_id }); return
         case 'a': if (sel) st.compose({ mode: 'replyall', messageId: sel.latest_message_id, threadId: sel.thread_id }); return
         case 'f': if (sel) st.compose({ mode: 'forward', messageId: sel.latest_message_id, threadId: sel.thread_id }); return
         case 't':
@@ -182,7 +193,55 @@ class ViewErrorBoundary extends Component<{ viewKey: string; children: ReactNode
   }
 }
 
+function ComposeWindowShell({ id }: { id: string }) {
+  const [req, setReq] = useState<ComposerRequest | null>(null)
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      const [s, r] = await Promise.all([
+        api.getSettings(),
+        window.octo.getComposeRequest(id) as Promise<ComposerRequest | null>,
+      ])
+      if (cancelled) {
+        return
+      }
+      syncLanguage(s.language)
+      applyTheme(s)
+      useStore.setState({ settings: s })
+      setReq(r)
+      setReady(true)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [id])
+
+  if (!ready) {
+    return <div className="flex h-full items-center justify-center bg-surface text-muted"><Spinner /></div>
+  }
+  if (!req) {
+    return null
+  }
+  return (
+    <div className="h-full w-full bg-surface">
+      <Composer request={{ ...req, inline: false }} standalone />
+      <Toasts />
+      <PromptHost />
+    </div>
+  )
+}
+
 export default function App() {
+  const composeWindowId = new URLSearchParams(location.search).get('composeWindow')
+  if (composeWindowId) {
+    return <ComposeWindowShell id={composeWindowId} />
+  }
+  return <MainApp />
+}
+
+function MainApp() {
   const { ready, view, accounts, composer, selected, boot, setView, mailbox, drawer } = useStore()
   const narrow = useNarrow()
   useShortcuts()

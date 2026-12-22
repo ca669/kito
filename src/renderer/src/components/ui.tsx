@@ -76,7 +76,7 @@ export function Avatar({
     else setStatus('idle')
   }, [domain])
 
-  const innerSize = ringColor ? Math.max(20, size - 6) : size
+  const innerSize = ringColor ? Math.max(20, size - 5) : size
   const inner = (
     <div
       className={cx('relative flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white', !ringColor && className)}
@@ -98,17 +98,19 @@ export function Avatar({
             failedLogoDomains.add(domain)
             setStatus('failed')
           }}
-          className={cx('absolute inset-0 h-full w-full object-contain p-[2px] transition-opacity', status === 'loaded' ? 'opacity-100' : 'opacity-0')}
+          className={cx('absolute inset-0 h-full w-full object-cover transition-opacity', status === 'loaded' ? 'opacity-100' : 'opacity-0')}
         />
       )}
     </div>
   )
 
-  if (!ringColor) return inner
+  if (!ringColor) {
+    return inner
+  }
   return (
     <div
       className={cx('flex shrink-0 items-center justify-center rounded-full', className)}
-      style={{ width: size, height: size, border: `2px solid ${ringColor}` }}
+      style={{ width: size, height: size, border: `1.5px solid ${ringColor}` }}
       title={addr ? `${displayName(addr)} <${addr.email}>` : ''}
     >
       {inner}
@@ -120,16 +122,156 @@ export function Kbd({ children }: { children: ReactNode }) {
   return <span className="kbd">{children}</span>
 }
 
+let modalWinSeq = 0
+
+function copyStylesToWindow(targetDoc: Document): void {
+  targetDoc.documentElement.className = document.documentElement.className
+  for (const attr of Array.from(document.documentElement.attributes)) {
+    if (attr.name.startsWith('data-')) {
+      targetDoc.documentElement.setAttribute(attr.name, attr.value)
+    }
+  }
+  for (const node of Array.from(document.head.querySelectorAll('link[rel="stylesheet"], style'))) {
+    targetDoc.head.appendChild(node.cloneNode(true))
+  }
+  const baseStyle = targetDoc.createElement('style')
+  baseStyle.textContent = 'html,body,#kito-modal-root{margin:0;padding:0;height:100%;width:100%;overflow:hidden;}'
+  targetDoc.head.appendChild(baseStyle)
+}
+
 export function Modal({
   open, onClose, title, children, width = 560, footer,
 }: { open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; width?: number; footer?: ReactNode }) {
+  const [mountNode, setMountNode] = useState<HTMLElement | null>(null)
+  const [fallback, setFallback] = useState(false)
+  const popupRef = useRef<Window | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  const canSpawnNative = typeof window !== 'undefined' && !window.__OCTO_WEB__ && typeof window.octo?.openComposeWindow === 'function'
+  const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
+
   useEffect(() => {
-    if (!open) return
+    if (!open || !canSpawnNative) {
+      setMountNode(null)
+      setFallback(false)
+      return
+    }
+    const id = `kito-modal:${++modalWinSeq}`
+    const popup = window.open('about:blank', id, `width=${width},height=520,resizable=yes`)
+    if (!popup) {
+      setFallback(true)
+      return
+    }
+    popupRef.current = popup
+    setFallback(false)
+    copyStylesToWindow(popup.document)
+    popup.document.title = typeof title === 'string' ? title : 'Kito'
+    const root = popup.document.createElement('div')
+    root.id = 'kito-modal-root'
+    popup.document.body.appendChild(root)
+    setMountNode(root)
+
+    let closingFromParent = false
+    const onUnload = () => {
+      if (!closingFromParent) {
+        onCloseRef.current()
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        onCloseRef.current()
+      }
+    }
+    popup.addEventListener('beforeunload', onUnload)
+    popup.addEventListener('keydown', onKey, true)
+
+    return () => {
+      closingFromParent = true
+      popup.removeEventListener('beforeunload', onUnload)
+      popup.removeEventListener('keydown', onKey, true)
+      if (!popup.closed) {
+        popup.close()
+      }
+      popupRef.current = null
+      setMountNode(null)
+    }
+  }, [open, canSpawnNative, width])
+
+  useEffect(() => {
+    if (popupRef.current && !popupRef.current.closed && typeof title === 'string') {
+      popupRef.current.document.title = title
+    }
+  }, [title])
+
+  // Auto-fit native dialog height to its rendered content
+  useEffect(() => {
+    const popup = popupRef.current
+    const el = contentRef.current
+    if (!mountNode || !popup || !el) {
+      return
+    }
+    const fit = () => {
+      if (popup.closed) {
+        return
+      }
+      const chromeH = Math.max(0, popup.outerHeight - popup.innerHeight)
+      const headerH = title !== undefined ? 44 : 0
+      const footerH = footer ? 58 : 0
+      const maxH = Math.min(760, Math.floor((popup.screen?.availHeight || 900) * 0.85))
+      const desired = Math.min(maxH, Math.max(220, Math.ceil(el.scrollHeight) + headerH + footerH + chromeH + 4))
+      if (Math.abs(popup.outerHeight - desired) > 12) {
+        popup.resizeTo(width, desired)
+      }
+      if (scrollRef.current && scrollRef.current.scrollTop > 0 && scrollRef.current.scrollTop < 60) {
+        scrollRef.current.scrollTop = 0
+      }
+    }
+    const raf = requestAnimationFrame(fit)
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+    }
+  }, [mountNode, width])
+
+  useEffect(() => {
+    if (!open || (canSpawnNative && !fallback)) {
+      return
+    }
     const h = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), onClose())
     window.addEventListener('keydown', h, true)
     return () => window.removeEventListener('keydown', h, true)
-  }, [open, onClose])
-  if (!open) return null
+  }, [open, onClose, canSpawnNative, fallback])
+
+  if (!open) {
+    return null
+  }
+
+  if (canSpawnNative && !fallback) {
+    if (!mountNode) {
+      return null
+    }
+    return createPortal(
+      <div className="flex h-full w-full flex-col bg-surface text-fg">
+        {title !== undefined && (
+          <div className={cx('titlebar-drag flex h-11 shrink-0 items-center border-b border-line', isMac ? 'justify-center px-[88px]' : 'px-5')}>
+            <div className="truncate text-[14px] font-semibold text-fg">{title}</div>
+          </div>
+        )}
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
+          <div ref={contentRef}>{children}</div>
+        </div>
+        {footer && <div className="flex shrink-0 justify-end gap-2 border-t border-line bg-surface px-5 py-3">{footer}</div>}
+      </div>,
+      mountNode,
+    )
+  }
+
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 pt-[8vh] backdrop-blur-[1px]" onMouseDown={onClose}>
       <div

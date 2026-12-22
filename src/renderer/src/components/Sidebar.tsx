@@ -2,7 +2,7 @@ import {
   AlarmClock, Archive, Ban, Bell, CalendarDays, ChevronDown, ChevronRight, Clock, Contact, FileEdit, Folder as FolderIcon,
   Inbox, Newspaper, Pin, Plus, RefreshCw, Search, Send, Settings, ShieldQuestion, Sparkles, Trash2, TriangleAlert, Users, Coffee,
 } from 'lucide-react'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 import type { Account, Folder, MailboxRef } from '../../../shared/types'
 import logo from '../assets/logo.svg'
 import { api } from '../lib/api'
@@ -14,30 +14,117 @@ function sameRef(a: MailboxRef, b: MailboxRef): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+const KITO_DRAG_MIME = 'application/x-kito-threads'
+
+function readDraggedThreadIds(e: React.DragEvent): number[] | null {
+  try {
+    const raw = e.dataTransfer.getData(KITO_DRAG_MIME)
+    if (!raw) {
+      return null
+    }
+    const parsed = JSON.parse(raw) as { ids?: unknown }
+    if (!Array.isArray(parsed.ids)) {
+      return null
+    }
+    const ids = parsed.ids.filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
+    return ids.length > 0 ? ids : null
+  } catch {
+    return null
+  }
+}
+
+function hasDraggedThreads(e: React.DragEvent): boolean {
+  return Array.from(e.dataTransfer.types || []).includes(KITO_DRAG_MIME)
+}
+
 function Item({
-  icon, label, count, refTo, accountFilter = null, onClick, active, dim, color, onContext, compact,
+  icon, label, count, refTo, accountFilter = null, onClick, active, dim, color, onContext, compact, onDropThreads,
 }: {
   icon: ReactNode; label: string; count?: number; refTo?: MailboxRef; accountFilter?: number | null; onClick?: () => void
   active?: boolean; dim?: boolean; color?: string; onContext?: (e: React.MouseEvent) => void; compact?: boolean
+  onDropThreads?: (ids: number[]) => void
 }) {
   const { mailbox, accountFilter: af, view, setMailbox } = useStore()
+  const [dragOver, setDragOver] = useState(false)
   const isActive = active ?? (view === 'mail' && !!refTo && sameRef(mailbox, refTo) && af === accountFilter)
+
+  const handleDrop = (ids: number[]) => {
+    if (onDropThreads) {
+      onDropThreads(ids)
+      return
+    }
+    if (!refTo) {
+      return
+    }
+    const st = useStore.getState()
+    if (refTo.kind === 'folder') {
+      void st.move(ids, refTo.folderId)
+    } else if (refTo.kind === 'smart') {
+      void st.act('moveToInbox', ids)
+    } else if (refTo.kind === 'pinned') {
+      void st.act('pin', ids)
+    } else if (refTo.kind === 'unified') {
+      if (refTo.role === 'archive') void st.act('archive', ids)
+      else if (refTo.role === 'trash') void st.act('trash', ids)
+      else if (refTo.role === 'junk') void st.act('spam', ids)
+      else if (refTo.role === 'inbox') void st.act('moveToInbox', ids)
+    }
+  }
+
+  const canDrop =
+    !!onDropThreads ||
+    (!!refTo &&
+      (refTo.kind === 'folder' ||
+        refTo.kind === 'smart' ||
+        refTo.kind === 'pinned' ||
+        (refTo.kind === 'unified' && ['archive', 'trash', 'junk', 'inbox'].includes(refTo.role))))
+
   return (
     <button
       onClick={() => (onClick ? onClick() : refTo && setMailbox(refTo, accountFilter))}
       onContextMenu={onContext}
+      onDragOver={(e) => {
+        if (!canDrop || !hasDraggedThreads(e)) {
+          return
+        }
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+        if (!dragOver) {
+          setDragOver(true)
+        }
+      }}
+      onDragLeave={() => {
+        if (dragOver) {
+          setDragOver(false)
+        }
+      }}
+      onDrop={(e) => {
+        if (!canDrop) {
+          return
+        }
+        e.preventDefault()
+        setDragOver(false)
+        const ids = readDraggedThreadIds(e)
+        if (ids) {
+          handleDrop(ids)
+        }
+      }}
       className={cx(
         'group flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left transition-colors',
         compact ? 'h-7 text-[13px]' : 'h-8 text-[13.5px]',
-        isActive ? 'bg-accent-soft font-medium text-accent' : 'text-fg hover:bg-hover',
-        dim && !isActive && 'text-muted',
+        dragOver
+          ? 'bg-accent-soft font-medium text-accent ring-2 ring-accent/70'
+          : isActive
+            ? 'bg-accent-soft font-medium text-accent'
+            : 'text-fg hover:bg-hover',
+        dim && !isActive && !dragOver && 'text-muted',
       )}
     >
-      <span className={cx('flex w-4 justify-center', !isActive && 'text-muted')} style={color && !isActive ? { color } : undefined}>
+      <span className={cx('flex w-4 justify-center', !isActive && !dragOver && 'text-muted')} style={color && !isActive && !dragOver ? { color } : undefined}>
         {icon}
       </span>
       <span className="flex-1 truncate">{label}</span>
-      {!!count && <span className={cx('text-[11.5px] tabular-nums', isActive ? 'text-accent' : 'text-muted')}>{count > 999 ? '999+' : count}</span>}
+      {!!count && <span className={cx('text-[11.5px] tabular-nums', isActive || dragOver ? 'text-accent' : 'text-muted')}>{count > 999 ? '999+' : count}</span>}
     </button>
   )
 }
@@ -152,6 +239,14 @@ function AccountFolders({ folders }: { folders: Folder[] }) {
           <button
             type="button"
             onClick={() => setShowMore((v) => !v)}
+            onDragOver={(e) => {
+              if (hasDraggedThreads(e)) {
+                e.preventDefault()
+                if (!moreOpen) {
+                  setShowMore(true)
+                }
+              }
+            }}
             className="flex h-7 w-full items-center gap-2 rounded-lg px-2.5 text-left text-[12px] text-faint transition-colors hover:bg-hover hover:text-muted"
           >
             {moreOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
@@ -197,6 +292,8 @@ function AccountBlock({ account, folders, defaultOpen }: { account: Account; fol
   const { counts, sync, mailbox, view, setMailbox, toast } = useStore()
   const storageKey = `octo.acc.${account.id}`
   const [open, setOpen] = useState(() => readOpenState(storageKey, defaultOpen))
+  const [dragOver, setDragOver] = useState(false)
+  const expandTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const inbox = useMemo(() => folders.find((f) => f.role === 'inbox'), [folders])
   const unread = inbox ? counts?.folders[inbox.id] : undefined
   const st = sync[account.id]
@@ -228,9 +325,49 @@ function AccountBlock({ account, folders, defaultOpen }: { account: Account; fol
   return (
     <div className="mt-0.5">
       <div
+        onDragOver={(e) => {
+          if (!hasDraggedThreads(e)) {
+            return
+          }
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+          if (!dragOver) {
+            setDragOver(true)
+          }
+          if (!open && !expandTimer.current) {
+            expandTimer.current = setTimeout(() => {
+              expandTimer.current = null
+              setOpen(true)
+              writeOpenState(storageKey, true)
+            }, 450)
+          }
+        }}
+        onDragLeave={() => {
+          setDragOver(false)
+          if (expandTimer.current) {
+            clearTimeout(expandTimer.current)
+            expandTimer.current = null
+          }
+        }}
+        onDrop={(e) => {
+          e.preventDefault()
+          setDragOver(false)
+          if (expandTimer.current) {
+            clearTimeout(expandTimer.current)
+            expandTimer.current = null
+          }
+          const ids = readDraggedThreadIds(e)
+          if (ids && inbox) {
+            void useStore.getState().move(ids, inbox.id)
+          }
+        }}
         className={cx(
           'group flex h-8 items-center gap-1 rounded-lg px-1.5 transition-colors',
-          isInboxActive ? 'bg-accent-soft text-accent' : 'text-fg hover:bg-hover',
+          dragOver
+            ? 'bg-accent-soft text-accent ring-2 ring-accent/70'
+            : isInboxActive
+              ? 'bg-accent-soft text-accent'
+              : 'text-fg hover:bg-hover',
         )}
       >
         <button
