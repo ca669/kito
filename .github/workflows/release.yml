@@ -20,7 +20,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run dist:mac
+      - run: npm run dist:mac -- --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: kito-mac
@@ -38,7 +38,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run dist
+      - run: npm run dist -- --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: kito-win
@@ -54,7 +54,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run dist:linux
+      - run: npm run dist:linux -- --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: kito-linux

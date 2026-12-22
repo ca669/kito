@@ -176,6 +176,7 @@
       "artifactName": "Kito-${version}-${arch}.${ext}"
     },
     "linux": {
+      "maintainer": "Pascal Misler <ca669@users.noreply.github.com>",
       "target": [
         "AppImage",
         "deb"
