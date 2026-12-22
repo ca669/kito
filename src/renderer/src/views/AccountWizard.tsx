@@ -10,14 +10,14 @@ import { Welcome } from '../components/illustrations'
 type Cfg = Awaited<ReturnType<typeof api.discover>>
 
 const QUICK = [
-  { id: 'gmail', label: 'Gmail', domain: 'gmail.com' },
-  { id: 'outlook', label: 'Outlook', domain: 'outlook.com' },
-  { id: 'icloud', label: 'iCloud', domain: 'icloud.com' },
-  { id: 'mailbox', label: 'mailbox.org', domain: 'mailbox.org' },
-  { id: 'homepl', label: 'home.pl', domain: '' },
-  { id: 'mailcom', label: 'mail.com', domain: 'mail.com' },
-  { id: 'wp', label: 'WP / o2 / Onet', domain: 'wp.pl' },
-  { id: 'imap', label: t('Other (IMAP)'), domain: '' },
+  { id: 'gmail', label: 'Gmail', domain: 'gmail.com', badge: 'G', color: '#ea4335' },
+  { id: 'outlook', label: 'Outlook', domain: 'outlook.com', badge: 'O', color: '#0078d4' },
+  { id: 'icloud', label: 'iCloud', domain: 'icloud.com', badge: 'iC', color: '#0ea5e9' },
+  { id: 'mailbox', label: 'mailbox.org', domain: 'mailbox.org', badge: 'm', color: '#4caf50' },
+  { id: 'fastmail', label: 'Fastmail', domain: 'fastmail.com', badge: 'F', color: '#2563eb' },
+  { id: 'mailcom', label: 'mail.com', domain: 'mail.com', badge: 'M', color: '#64748b' },
+  { id: 'yahoo', label: 'Yahoo', domain: 'yahoo.com', badge: 'Y', color: '#7c3aed' },
+  { id: 'imap', label: t('Other (IMAP)'), domain: '', badge: '@', color: '#475569' },
 ]
 
 function OAuthSetup({ provider, onSaved }: { provider: 'google' | 'microsoft'; onSaved: () => void }) {
@@ -126,7 +126,7 @@ export default function AccountWizard({ welcome, onDone }: { welcome?: boolean; 
 
   return (
     <div className={cx('flex h-full w-full justify-center overflow-y-auto', welcome && 'bg-bg pt-[6vh]')}>
-      <div className={cx('w-full max-w-[560px] p-6', welcome && 'rounded-2xl border border-line bg-surface')} style={welcome ? { boxShadow: 'var(--shadow)', height: 'fit-content' } : undefined}>
+      <div className={cx('w-full max-w-[580px] p-5', welcome && 'rounded-2xl border border-line bg-surface p-6')} style={welcome ? { boxShadow: 'var(--shadow)', height: 'fit-content' } : undefined}>
         {welcome && (
           <div className="mb-5 text-center">
             <div className="mb-3 flex justify-center"><Welcome /></div>
@@ -139,30 +139,47 @@ export default function AccountWizard({ welcome, onDone }: { welcome?: boolean; 
             </p>
           </div>
         )}
-        <div className="mb-3 flex flex-wrap gap-1.5">
-          {QUICK.map((q) => (
-            <button
-              key={q.id}
-              onClick={() => {
-                setProvider(q.id)
-                if (q.domain && !email.includes('@')) setEmail(email ? `${email}@${q.domain}` : '')
-              }}
-              className={cx('rounded-lg border px-2.5 py-1 text-[12.5px]', provider === q.id ? 'border-accent bg-accent-soft text-accent' : 'border-line hover:bg-hover')}
-            >
-              {q.label}
-            </button>
-          ))}
+        <div className="mb-4 grid grid-cols-4 gap-2 max-md:grid-cols-2">
+          {QUICK.map((q) => {
+            const active = provider === q.id
+            return (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => {
+                  setProvider(q.id)
+                  if (q.domain && !email.includes('@')) setEmail(email ? `${email}@${q.domain}` : '')
+                }}
+                className={cx(
+                  'flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[12.5px] transition-colors',
+                  active
+                    ? 'border-accent bg-accent-soft font-medium text-accent'
+                    : 'border-line bg-surface-2/60 text-fg hover:border-line hover:bg-hover',
+                )}
+              >
+                <span
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold text-white"
+                  style={{ background: q.color }}
+                >
+                  {q.badge}
+                </span>
+                <span className="truncate">{q.label}</span>
+              </button>
+            )
+          })}
         </div>
 
-        <Field label={t('Email address')}>
-          <input className={inputCls} value={email} placeholder={t('you@example.com')} onChange={(e) => (setEmail(e.target.value.trim()), setCfg(null))} onBlur={() => void detect()} autoFocus />
-        </Field>
-        <Field label={t('Your name (sender)')}>
-          <input className={inputCls} value={name} placeholder={t('e.g. John Smith')} onChange={(e) => setName(e.target.value)} />
-        </Field>
+        <div className="grid grid-cols-2 gap-x-3 max-md:grid-cols-1">
+          <Field label={t('Email address')}>
+            <input className={inputCls} value={email} placeholder={t('you@example.com')} onChange={(e) => (setEmail(e.target.value.trim()), setCfg(null))} onBlur={() => void detect()} autoFocus />
+          </Field>
+          <Field label={t('Your name (sender)')}>
+            <input className={inputCls} value={name} placeholder={t('e.g. John Smith')} onChange={(e) => setName(e.target.value)} />
+          </Field>
+        </div>
 
         {(provider === 'gmail' || cfg?.provider === 'gmail' || provider === 'outlook' || cfg?.provider === 'outlook') && (
-          <div className="my-2 rounded-xl border border-line p-3">
+          <div className="my-2.5 rounded-xl border border-line bg-surface-2/60 p-3.5">
             <div className="mb-2 flex items-center gap-2 text-[13px] font-medium"><ShieldCheck size={15} className="text-success" /> {t('Sign in without a password (OAuth)')}</div>
             <div className="flex gap-2">
               {(provider === 'gmail' || cfg?.provider === 'gmail') && <Button disabled={busy} onClick={() => void oauth('google')}>{t('Sign in with Google')}</Button>}
@@ -173,7 +190,7 @@ export default function AccountWizard({ welcome, onDone }: { welcome?: boolean; 
           </div>
         )}
 
-        <Field label={<span className="flex items-center gap-1"><KeyRound size={13} /> {t('Password (or app password)')}</span>} hint={cfg?.hint}>
+        <Field label={<span className="flex items-center gap-1.5"><KeyRound size={13} className="text-muted" /> {t('Password (or app password)')}</span>} hint={cfg?.hint}>
           <input className={inputCls} type="password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void add()} />
         </Field>
         {cfg?.provider === 'gmail' && (
@@ -184,15 +201,15 @@ export default function AccountWizard({ welcome, onDone }: { welcome?: boolean; 
 
         {busy && !cfg && <div className="flex items-center gap-2 py-2 text-[12.5px] text-muted"><Spinner /> {t('Detecting server settings…')}</div>}
         {cfg && (
-          <div className="mt-2 rounded-xl border border-line bg-surface-2 p-3 text-[12.5px]">
-            <button className="flex w-full items-center gap-1 text-left" onClick={() => setAdvanced(!advanced)}>
+          <div className="mt-2.5 rounded-xl border border-line bg-surface-2/70 p-3 text-[12.5px]">
+            <button className="flex w-full items-center gap-1.5 text-left" onClick={() => setAdvanced(!advanced)}>
               {advanced ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               <Mail size={13} className="text-muted" />
-              <span className="flex-1">{cfg.label}: IMAP <b>{cfg.imap_host || '?'}</b>:{cfg.imap_port} · SMTP <b>{cfg.smtp_host || '?'}</b>:{cfg.smtp_port}</span>
-              <span className="text-accent">{t('change')}</span>
+              <span className="flex-1 truncate">{cfg.label}: IMAP <b>{cfg.imap_host || '?'}</b>:{cfg.imap_port} · SMTP <b>{cfg.smtp_host || '?'}</b>:{cfg.smtp_port}</span>
+              <span className="shrink-0 text-accent">{t('change')}</span>
             </button>
             {advanced && (
-              <div className="mt-2 grid grid-cols-[1fr_90px] gap-x-2">
+              <div className="mt-2.5 grid grid-cols-[1fr_90px] gap-x-2 border-t border-line/70 pt-2">
                 <Field label={t('IMAP server')}><input className={inputCls} value={cfg.imap_host} onChange={(e) => set('imap_host', e.target.value)} /></Field>
                 <Field label="Port"><input className={inputCls} value={cfg.imap_port} onChange={(e) => set('imap_port', Number(e.target.value))} /></Field>
                 <Toggle checked={cfg.imap_secure} onChange={(v) => set('imap_secure', v)} label={t('IMAP over SSL/TLS')} />
@@ -207,19 +224,19 @@ export default function AccountWizard({ welcome, onDone }: { welcome?: boolean; 
             )}
           </div>
         )}
-        {error && <div className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-[12.5px] text-danger">{error}</div>}
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="primary" disabled={busy || !email || !password} onClick={() => void add()}>
+        {error && <div className="mt-3 rounded-xl border border-danger/25 bg-danger/10 px-3 py-2 text-[12.5px] text-danger">{error}</div>}
+        <div className="mt-4 flex items-center justify-between gap-4 border-t border-line pt-3.5 max-md:flex-col max-md:items-stretch">
+          <p className="text-[11.5px] leading-relaxed text-faint">
+            {tp(
+              syncDays,
+              'Your IMAP and SMTP sign-in is checked before saving. Mail from the last {n} day is downloaded now; older mail loads as you scroll.',
+              'Your IMAP and SMTP sign-in is checked before saving. Mail from the last {n} days is downloaded now; older mail loads as you scroll.',
+            )}
+          </p>
+          <Button variant="primary" className="shrink-0" disabled={busy || !email || !password} onClick={() => void add()}>
             {busy && cfg ? <Spinner /> : null} {t('Add account')}
           </Button>
         </div>
-        <p className="mt-3 text-[11.5px] text-faint">
-          {tp(
-            syncDays,
-            'Your IMAP and SMTP sign-in is checked before saving. Mail from the last {n} day is downloaded now; older mail loads as you scroll.',
-            'Your IMAP and SMTP sign-in is checked before saving. Mail from the last {n} days is downloaded now; older mail loads as you scroll.',
-          )}
-        </p>
       </div>
     </div>
   )
