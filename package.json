@@ -48,6 +48,7 @@
     "imapflow": "^1.7.8",
     "mailparser": "^3.9.38",
     "nodemailer": "^7.0.13",
+    "openpgp": "^6.3.3",
     "tsdav": "^2.4.0",
     "zod": "^3.25.76"
   },

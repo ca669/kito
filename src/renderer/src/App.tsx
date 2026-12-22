@@ -4,6 +4,7 @@ import CommandPalette from './components/CommandPalette'
 import Composer from './components/Composer'
 import { MovePicker, SnoozePicker } from './components/Pickers'
 import Sidebar from './components/Sidebar'
+import TaskModal from './components/TaskModal'
 import ThreadList from './components/ThreadList'
 import ThreadView from './components/ThreadView'
 import Toasts from './components/Toasts'
@@ -109,6 +110,19 @@ function useShortcuts() {
         case 'r': if (sel) st.compose({ mode: 'reply', messageId: sel.latest_message_id, threadId: sel.thread_id }); return
         case 'a': if (sel) st.compose({ mode: 'replyall', messageId: sel.latest_message_id, threadId: sel.thread_id }); return
         case 'f': if (sel) st.compose({ mode: 'forward', messageId: sel.latest_message_id, threadId: sel.thread_id }); return
+        case 't':
+          if (sel) {
+            e.preventDefault()
+            useStore.setState({
+              taskFor: {
+                threadId: sel.thread_id,
+                subject: sel.subject || '',
+                from: sel.from.name ? `${sel.from.name} <${sel.from.email}>` : sel.from.email,
+                snippet: sel.snippet || '',
+              },
+            })
+          }
+          return
         case 'Escape': if (st.checked.length) st.clearChecks(); else st.select(null); return
       }
     }
@@ -250,6 +264,7 @@ export default function App() {
       {floatingComposer && <Composer key={composer.key} request={{ ...composer, inline: false }} />}
       <SnoozePicker />
       <MovePicker />
+      <TaskModal />
       <CommandPalette />
       <Toasts />
       <PromptHost />

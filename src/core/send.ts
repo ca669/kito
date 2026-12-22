@@ -10,7 +10,8 @@ import { bus, log } from './events'
 import { record } from './history'
 import { escapeHtml, formatAddress, htmlToText } from './mime'
 import { enqueue } from './ops'
-import { getKV, getSettings } from './settings'
+import { encryptPgpText, signPgpText } from './pgp'
+import { getKV, getSettings, setKV } from './settings'
 import { noteOutgoing } from './smart'
 import { sync } from './sync'
 
@@ -104,6 +105,20 @@ export async function buildMime(
 
   const headers: Record<string, string> = { 'X-Mailer': 'Kito' }
   if (opts.asDraft) headers['X-Octopus-Draft'] = String(draftId)
+  const recipients = [...to, ...cc, ...bcc].map((a) => a.email)
+  if (autoBcc) recipients.push(autoBcc)
+
+  const pgpMode = opts.asDraft ? 'off' : getKV<'off' | 'sign' | 'encrypt'>(`draftPgp:${draftId}`, 'off')
+  let finalHtml: string | undefined = html
+  let finalText = htmlToText(html)
+  if (pgpMode === 'sign') {
+    finalText = await signPgpText(finalText, fromEmail)
+    finalHtml = undefined
+  } else if (pgpMode === 'encrypt') {
+    finalText = await encryptPgpText(finalText, fromEmail, recipients, true)
+    finalHtml = undefined
+  }
+
   const composer = new MailComposer({
     from: { name: fromName, address: fromEmail },
     to: to.map((a) => ({ name: a.name || '', address: a.email })),
@@ -111,8 +126,8 @@ export async function buildMime(
     bcc: [...bcc.map((a) => ({ name: a.name || '', address: a.email })), ...(autoBcc ? [autoBcc] : [])],
     replyTo: identity?.reply_to || undefined,
     subject: d.subject || '',
-    html,
-    text: htmlToText(html),
+    html: finalHtml,
+    text: finalText,
     attachments,
     messageId,
     inReplyTo: d.in_reply_to || undefined,
@@ -124,8 +139,6 @@ export async function buildMime(
   // Bcc must never travel in the transmitted copy; only the Sent-folder copy keeps it
   if (opts.keepBcc) (node as unknown as { keepBcc: boolean }).keepBcc = true
   const raw = await new Promise<Buffer>((resolve, reject) => node.build((err, msg) => (err ? reject(err) : resolve(msg))))
-  const recipients = [...to, ...cc, ...bcc].map((a) => a.email)
-  if (autoBcc) recipients.push(autoBcc)
   return { raw, envelope: { from: fromEmail, to: recipients }, messageId }
 }
 
@@ -144,6 +157,7 @@ export async function sendDraftNow(draftId: number): Promise<void> {
     const transport = nodemailer.createTransport((await smtpTransportOptions(acc)) as nodemailer.TransportOptions)
     await transport.sendMail({ envelope: built.envelope, raw: built.raw })
     run("UPDATE drafts SET status = 'sent', sent_at = ?, msgid = ?, error = NULL, updated_at = ? WHERE id = ?", now(), built.messageId, now(), draftId)
+    if (getKV<string>(`draftPgp:${draftId}`, 'off') !== 'off') setKV(`draftPgp:${draftId}`, 'off')
     record(claimed.source || 'ui', 'send', draftId, { to: built.envelope.to, subject: claimed.subject })
     // people we write to are known contacts from now on (GateKeeper, autocomplete, Smart Inbox)
     noteOutgoing([...parseJson<Address[]>(claimed.to_json, []), ...parseJson<Address[]>(claimed.cc_json, []), ...parseJson<Address[]>(claimed.bcc_json, [])], now())

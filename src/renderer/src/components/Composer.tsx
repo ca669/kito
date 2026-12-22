@@ -3,7 +3,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import DOMPurify from 'dompurify'
 import {
-  AlarmClock, Bold, ChevronDown, Clock, FileText, Italic, Link2, List, ListOrdered, Maximize2, Minimize2, Paperclip, Quote, RemoveFormatting,
+  AlarmClock, Bold, ChevronDown, Clock, FileText, Italic, Link2, List, ListOrdered, Lock, LockOpen, Maximize2, Minimize2, Paperclip, Quote, RemoveFormatting,
   Send, Signature, Sparkles, Strikethrough, Trash2, Underline as UnderlineIcon, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -172,11 +172,17 @@ export default function Composer({ request }: { request: ComposerRequest }) {
   const [saving, setSaving] = useState(false)
   const [sending, setSending] = useState(false)
   const [aiBusy, setAiBusy] = useState(false)
-  const [menus, setMenus] = useState<{ which: 'send' | 'remind' | 'ai' | 'tpl'; x: number; y: number; placement: 'up' } | null>(null)
-  const openMenu = (which: 'send' | 'remind' | 'ai' | 'tpl', el: HTMLElement) => {
+  const [menus, setMenus] = useState<{ which: 'send' | 'remind' | 'ai' | 'tpl' | 'pgp'; x: number; y: number; placement: 'up' } | null>(null)
+  const openMenu = (which: 'send' | 'remind' | 'ai' | 'tpl' | 'pgp', el: HTMLElement) => {
     const r = el.getBoundingClientRect()
     setMenus({ which, x: r.left, y: r.top, placement: 'up' })
   }
+  const [pgpMode, setPgpMode] = useState<'off' | 'sign' | 'encrypt'>('off')
+  const [pgpStatus, setPgpStatus] = useState<{ canSign: boolean; canEncrypt: boolean; missingRecipients: string[] }>({
+    canSign: false,
+    canEncrypt: false,
+    missingRecipients: [],
+  })
   const [templates, setTemplates] = useState<Template[]>([])
   const [expanded, setExpanded] = useState(false)
   const [dragOver, setDragOver] = useState(false)
@@ -558,6 +564,18 @@ export default function Composer({ request }: { request: ComposerRequest }) {
           openMenu('tpl', el)
         }}><FileText size={16} /></IconButton>
         <IconButton title={signature ? t('Turn off signature') : t('Turn on signature')} active={signature} onClick={() => setSignature(!signature)}><Signature size={16} /></IconButton>
+        <IconButton
+          title={pgpMode === 'encrypt' ? t('OpenPGP: Encrypt & sign') : pgpMode === 'sign' ? t('OpenPGP: Sign only') : t('OpenPGP encryption')}
+          active={pgpMode !== 'off'}
+          onClick={async (e) => {
+            const el = e.currentTarget
+            const recips = [...to, ...cc, ...bcc].map((a) => a.email)
+            setPgpStatus(await api.pgpStatusForRecipients(from, recips))
+            openMenu('pgp', el)
+          }}
+        >
+          {pgpMode !== 'off' ? <Lock size={15} className="text-success" /> : <LockOpen size={15} />}
+        </IconButton>
         <IconButton title={t('AI: write and edit')} onClick={(e) => openMenu('ai', e.currentTarget)}>
           {aiBusy ? <Spinner /> : <Sparkles size={16} className="text-accent" />}
         </IconButton>
@@ -568,6 +586,42 @@ export default function Composer({ request }: { request: ComposerRequest }) {
       <WhenMenu kind="send" anchor={menus?.which === 'send' ? menus : null} onClose={() => setMenus(null)} onPick={(ts) => void send(ts)} />
       <WhenMenu kind="remind" anchor={menus?.which === 'remind' ? menus : null} onClose={() => setMenus(null)} onPick={(ts) => (setRemindAt(ts), (dirty.current = true))} />
       <Menu items={aiItems} anchor={menus?.which === 'ai' ? menus : null} onClose={() => setMenus(null)} />
+      <Menu
+        items={[
+          {
+            label: t('OpenPGP: Off'),
+            hint: pgpMode === 'off' ? '✓' : undefined,
+            onClick: () => {
+              setPgpMode('off')
+              if (draft) void api.setDraftPgpMode(draft.id, 'off')
+            },
+          },
+          {
+            label: t('Sign with OpenPGP'),
+            hint: pgpMode === 'sign' ? '✓' : !pgpStatus.canSign ? t('No private key') : undefined,
+            disabled: !pgpStatus.canSign,
+            onClick: () => {
+              setPgpMode('sign')
+              if (draft) void api.setDraftPgpMode(draft.id, 'sign')
+            },
+          },
+          {
+            label: t('Encrypt & sign with OpenPGP'),
+            hint: pgpMode === 'encrypt'
+              ? '✓'
+              : !pgpStatus.canEncrypt
+                ? (pgpStatus.missingRecipients.length ? t('Missing key') : t('Add recipients'))
+                : undefined,
+            disabled: !pgpStatus.canEncrypt,
+            onClick: () => {
+              setPgpMode('encrypt')
+              if (draft) void api.setDraftPgpMode(draft.id, 'encrypt')
+            },
+          },
+        ]}
+        anchor={menus?.which === 'pgp' ? menus : null}
+        onClose={() => setMenus(null)}
+      />
       <Menu
         items={templates.length ? templates.map((tpl) => ({ label: tpl.name, hint: tpl.subject || '', onClick: () => void insertTemplate(tpl) })) : [{ label: t('No templates — add them in Settings'), disabled: true }]}
         anchor={menus?.which === 'tpl' ? menus : null}

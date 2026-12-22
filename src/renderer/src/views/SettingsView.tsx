@@ -1,7 +1,9 @@
 import {
-  Bell, Bot, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
+  Bell, Bot, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, KeyRound, Lock, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
 } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
+import type { TaskIntegrationView, TaskProvider } from '../../../core/integrations'
+import type { PgpKeyRecord } from '../../../core/pgp'
 import type { Account, AgentAccess, AppSettings, ColorPalette, Rule, RuleAction, RuleCondition, Signature, Template } from '../../../shared/types'
 import { dateLocale, getLang, LANGUAGES, t, tp } from '../../../shared/i18n'
 import logo from '../assets/logo.svg'
@@ -13,7 +15,7 @@ import AccountWizard from './AccountWizard'
 import { Button, cx, Field, IconButton, inputCls, Modal, Select, Spinner, Toggle } from '../components/ui'
 import { APP_VERSION } from '../../../shared/version'
 
-type Tab = 'accounts' | 'server' | 'general' | 'inbox' | 'notifications' | 'signatures' | 'templates' | 'rules' | 'ai' | 'agents' | 'calendars' | 'shortcuts' | 'about'
+type Tab = 'accounts' | 'server' | 'general' | 'inbox' | 'notifications' | 'signatures' | 'templates' | 'rules' | 'pgp' | 'ai' | 'agents' | 'calendars' | 'integrations' | 'shortcuts' | 'about'
 
 interface TabItem {
   id: Tab
@@ -38,12 +40,14 @@ const TAB_GROUPS: { title: string; items: TabItem[] }[] = [
       { id: 'signatures', label: t('Signatures'), icon: <PenLine size={15} /> },
       { id: 'templates', label: t('Templates'), icon: <FileText size={15} /> },
       { id: 'rules', label: t('Rules'), icon: <Workflow size={15} /> },
+      { id: 'pgp', label: 'OpenPGP', icon: <Lock size={15} /> },
     ],
   },
   {
     title: t('Calendar & AI'),
     items: [
       { id: 'calendars', label: t('Calendars'), icon: <CalendarDays size={15} /> },
+      { id: 'integrations', label: t('Integrations'), icon: <CheckSquare size={15} /> },
       { id: 'ai', label: 'AI', icon: <Sparkles size={15} /> },
       { id: 'agents', label: t('AI agents & CLI'), icon: <Bot size={15} /> },
     ],
@@ -983,10 +987,360 @@ function ServerTab() {
 const SHORTCUTS: [string, string][] = [
   ['C / Ctrl+N', t('New message')], ['Ctrl+K', t('Command palette')], [t('/ or Ctrl+F'), t('Search')], ['J / K, ↓ / ↑', t('Next / previous conversation')],
   ['E', t('Done (archive)')], ['#, Delete', t('Move to Trash')], ['S', t('Pin / unpin')], ['H', t('Snooze')], ['V', t('Move to folder')],
-  ['U', t('Read / unread')], ['M', t('Mute')], ['!', 'Spam'], ['R / A / F', t('Reply / reply all / forward')], ['X', t('Select')],
+  ['U', t('Read / unread')], ['M', t('Mute')], ['!', 'Spam'], ['R / A / F', t('Reply / reply all / forward')], ['T', t('Create task or ticket')], ['X', t('Select')],
   ['Ctrl+Z', t('Undo last action')], ['Ctrl+Enter', t('Send (in the editor)')], ['Esc', t('Close / deselect')],
   [t('G then I / S / D / P / Z / A / T / N'), t('Go to: Inbox / Sent / Drafts / Pinned / Snoozed / Archive / Trash / New senders')], [t('G then C'), t('Calendar')],
 ]
+
+function IntegrationsTab() {
+  const [list, setList] = useState<TaskIntegrationView[]>([])
+  const [tokens, setTokens] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState<TaskProvider | null>(null)
+  const toast = useStore((s) => s.toast)
+
+  const load = async () => setList(await api.listTaskIntegrations())
+  useEffect(() => {
+    void load()
+  }, [])
+
+  const updateLocal = (provider: TaskProvider, patch: Partial<TaskIntegrationView>) => {
+    setList((prev) => prev.map((x) => (x.provider === provider ? { ...x, ...patch } : x)))
+  }
+
+  const save = async (item: TaskIntegrationView, clearToken = false) => {
+    setBusy(item.provider)
+    try {
+      const tokenArg = clearToken ? null : (tokens[item.provider]?.trim() || undefined)
+      await api.saveTaskIntegration(
+        item.provider,
+        {
+          enabled: item.enabled,
+          listName: item.listName,
+          repo: item.repo,
+          baseUrl: item.baseUrl,
+          email: item.email,
+          projectKey: item.projectKey,
+          issueType: item.issueType,
+          teamKey: item.teamKey,
+        },
+        tokenArg,
+      )
+      setTokens((prev) => ({ ...prev, [item.provider]: '' }))
+      await load()
+      toast({ level: 'success', message: t('Saved') })
+    } catch (e) {
+      toast({ level: 'error', message: errorText(e) })
+    }
+    setBusy(null)
+  }
+
+  const labels: Record<TaskProvider, { title: string; hint: string; tokenLabel?: string }> = {
+    'apple-reminders': {
+      title: 'Apple Reminders',
+      hint: t('Native macOS Reminders app — works without an API token. Press T on any email to create a reminder.'),
+    },
+    todoist: {
+      title: 'Todoist',
+      hint: t('Create tasks in Todoist with a link back to the email.'),
+      tokenLabel: t('API token'),
+    },
+    github: {
+      title: 'GitHub Issues',
+      hint: t('Create GitHub issues in a repository from any email.'),
+      tokenLabel: t('Personal access token'),
+    },
+    jira: {
+      title: 'Jira Cloud',
+      hint: t('Create Jira issues directly from emails using your Atlassian API token.'),
+      tokenLabel: t('API token'),
+    },
+    linear: {
+      title: 'Linear',
+      hint: t('Create Linear issues in a team from any email.'),
+      tokenLabel: t('API key'),
+    },
+  }
+
+  return (
+    <>
+      {list.filter((x) => x.available).map((item) => {
+        const meta = labels[item.provider]
+        return (
+          <Section key={item.provider} title={meta.title} hint={meta.hint}>
+            <div className="flex items-center justify-between py-1">
+              <Toggle
+                checked={item.enabled}
+                onChange={(v) => updateLocal(item.provider, { enabled: v })}
+                label={t('Enabled')}
+              />
+              {item.provider !== 'apple-reminders' && item.hasToken && (
+                <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11.5px] font-medium text-success">
+                  {t('Connected')}
+                </span>
+              )}
+            </div>
+            {item.provider === 'apple-reminders' && (
+              <Field label={t('List name (optional)')} hint={t('Leave empty to use your default Reminders list.')}>
+                <input
+                  className={inputCls}
+                  value={item.listName || ''}
+                  placeholder="Reminders"
+                  onChange={(e) => updateLocal(item.provider, { listName: e.target.value })}
+                />
+              </Field>
+            )}
+            {item.provider === 'github' && (
+              <Field label={t('Repository (owner/repo)')}>
+                <input
+                  className={inputCls}
+                  value={item.repo || ''}
+                  placeholder="owner/repo"
+                  onChange={(e) => updateLocal(item.provider, { repo: e.target.value })}
+                />
+              </Field>
+            )}
+            {item.provider === 'jira' && (
+              <div className="grid grid-cols-2 gap-x-3 max-md:grid-cols-1">
+                <Field label={t('Jira URL')}>
+                  <input
+                    className={inputCls}
+                    value={item.baseUrl || ''}
+                    placeholder="https://company.atlassian.net"
+                    onChange={(e) => updateLocal(item.provider, { baseUrl: e.target.value })}
+                  />
+                </Field>
+                <Field label={t('Email address')}>
+                  <input
+                    className={inputCls}
+                    value={item.email || ''}
+                    placeholder="you@company.com"
+                    onChange={(e) => updateLocal(item.provider, { email: e.target.value })}
+                  />
+                </Field>
+                <Field label={t('Project key')}>
+                  <input
+                    className={inputCls}
+                    value={item.projectKey || ''}
+                    placeholder="ENG"
+                    onChange={(e) => updateLocal(item.provider, { projectKey: e.target.value })}
+                  />
+                </Field>
+                <Field label={t('Issue type')}>
+                  <input
+                    className={inputCls}
+                    value={item.issueType || 'Task'}
+                    placeholder="Task"
+                    onChange={(e) => updateLocal(item.provider, { issueType: e.target.value })}
+                  />
+                </Field>
+              </div>
+            )}
+            {item.provider === 'linear' && (
+              <Field label={t('Team key')}>
+                <input
+                  className={inputCls}
+                  value={item.teamKey || ''}
+                  placeholder="ENG"
+                  onChange={(e) => updateLocal(item.provider, { teamKey: e.target.value })}
+                />
+              </Field>
+            )}
+            {item.provider !== 'apple-reminders' && (
+              <Field
+                label={meta.tokenLabel || t('API token')}
+                hint={item.hasToken ? t('Token stored {where}. Leave empty to keep the current one.', { where: useStore.getState().secretStore }) : undefined}
+              >
+                <input
+                  type="password"
+                  className={inputCls}
+                  value={tokens[item.provider] || ''}
+                  placeholder={item.hasToken ? '••••••••••••' : ''}
+                  onChange={(e) => setTokens((prev) => ({ ...prev, [item.provider]: e.target.value }))}
+                />
+              </Field>
+            )}
+            <div className="flex items-center gap-2 py-2">
+              <Button size="sm" variant="primary" disabled={busy === item.provider} onClick={() => void save(item)}>
+                {busy === item.provider && <Spinner className="h-3.5 w-3.5" />} {t('Save')}
+              </Button>
+              {item.provider !== 'apple-reminders' && item.hasToken && (
+                <Button size="sm" variant="ghost" disabled={busy === item.provider} onClick={() => void save(item, true)}>
+                  {t('Remove token')}
+                </Button>
+              )}
+            </div>
+          </Section>
+        )
+      })}
+    </>
+  )
+}
+
+function PgpTab() {
+  const { accounts, toast } = useStore()
+  const [keys, setKeys] = useState<PgpKeyRecord[]>([])
+  const [genEmail, setGenEmail] = useState(accounts[0]?.email || '')
+  const [genName, setGenName] = useState(accounts[0]?.name || '')
+  const [genPass, setGenPass] = useState('')
+  const [importText, setImportText] = useState('')
+  const [importPass, setImportPass] = useState('')
+  const [busy, setBusy] = useState<'gen' | 'imp' | null>(null)
+
+  const load = async () => setKeys(await api.listPgpKeys())
+  useEffect(() => {
+    void load()
+  }, [])
+
+  const generate = async () => {
+    setBusy('gen')
+    try {
+      await api.generatePgpKey({ name: genName, email: genEmail, passphrase: genPass || undefined })
+      setGenPass('')
+      await load()
+      toast({ level: 'success', message: t('OpenPGP key pair generated') })
+    } catch (e) {
+      toast({ level: 'error', message: errorText(e) })
+    }
+    setBusy(null)
+  }
+
+  const doImport = async () => {
+    setBusy('imp')
+    try {
+      await api.importPgpKey(importText, importPass || undefined)
+      setImportText('')
+      setImportPass('')
+      await load()
+      toast({ level: 'success', message: t('OpenPGP key imported') })
+    } catch (e) {
+      toast({ level: 'error', message: errorText(e) })
+    }
+    setBusy(null)
+  }
+
+  const ownKeys = keys.filter((k) => k.hasPrivate)
+  const contactKeys = keys.filter((k) => !k.hasPrivate)
+
+  return (
+    <>
+      <Section
+        title={t('Your OpenPGP keys')}
+        hint={t('Private keys are stored {where}. Use OpenPGP to sign and encrypt mail directly in the composer (compatible with mailbox.org, Thunderbird, and GPG).', { where: useStore.getState().secretStore })}
+      >
+        {ownKeys.length === 0 ? (
+          <div className="py-2 text-[12.5px] text-muted">{t('No personal OpenPGP key yet. Generate a new key pair or import an existing one below.')}</div>
+        ) : (
+          ownKeys.map((k) => (
+            <div key={k.fingerprint} className="flex items-center gap-3 border-b border-line py-2.5 last:border-0">
+              <KeyRound size={16} className="shrink-0 text-success" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{k.name} {k.emails[0] && <span className="font-normal text-muted">&lt;{k.emails[0]}&gt;</span>}</div>
+                <div className="truncate font-mono text-[11.5px] text-faint">{k.fingerprint.match(/.{1,4}/g)?.join(' ')}</div>
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => void copyText(k.publicKey).then(() => toast({ level: 'success', message: t('Public key copied') }))}
+              >
+                <Copy size={13} /> {t('Copy public key')}
+              </Button>
+              <IconButton
+                title={t('Delete')}
+                onClick={async () => {
+                  if (window.confirm(t('Delete this OpenPGP key?'))) {
+                    await api.deletePgpKey(k.fingerprint)
+                    void load()
+                  }
+                }}
+              >
+                <Trash2 size={14} />
+              </IconButton>
+            </div>
+          ))
+        )}
+      </Section>
+
+      <Section title={t('Generate new key pair')} hint={t('Creates a modern Curve25519 OpenPGP key pair locally.')}>
+        <div className="grid grid-cols-2 gap-x-3 max-md:grid-cols-1">
+          <Field label={t('Email address')}>
+            {accounts.length > 0 ? (
+              <Select
+                value={genEmail}
+                onChange={(v) => {
+                  setGenEmail(v)
+                  const acc = accounts.find((a) => a.email === v)
+                  if (acc?.name) setGenName(acc.name)
+                }}
+                options={accounts.map((a) => ({ value: a.email, label: a.email }))}
+              />
+            ) : (
+              <input className={inputCls} value={genEmail} onChange={(e) => setGenEmail(e.target.value)} />
+            )}
+          </Field>
+          <Field label={t('Name')}>
+            <input className={inputCls} value={genName} onChange={(e) => setGenName(e.target.value)} />
+          </Field>
+        </div>
+        <Field label={t('Passphrase (optional)')}>
+          <input type="password" className={inputCls} value={genPass} onChange={(e) => setGenPass(e.target.value)} />
+        </Field>
+        <div className="py-2">
+          <Button size="sm" variant="primary" disabled={busy === 'gen' || !genEmail.trim()} onClick={() => void generate()}>
+            {busy === 'gen' ? <Spinner className="h-3.5 w-3.5" /> : <KeyRound size={14} />} {t('Generate key pair')}
+          </Button>
+        </div>
+      </Section>
+
+      <Section title={t('Import key')} hint={t('Paste an ASCII-armored PGP public key (for a contact) or private key (for your own account).')}>
+        <Field label={t('Armored PGP key block')}>
+          <textarea
+            className={cx(inputCls, 'h-28 resize-y py-2 font-mono text-[11.5px] leading-snug')}
+            value={importText}
+            placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"
+            onChange={(e) => setImportText(e.target.value)}
+          />
+        </Field>
+        {importText.includes('PRIVATE KEY') && (
+          <Field label={t('Passphrase (if protected)')}>
+            <input type="password" className={inputCls} value={importPass} onChange={(e) => setImportPass(e.target.value)} />
+          </Field>
+        )}
+        <div className="py-2">
+          <Button size="sm" variant="primary" disabled={busy === 'imp' || !importText.trim()} onClick={() => void doImport()}>
+            {busy === 'imp' && <Spinner className="h-3.5 w-3.5" />} {t('Import')}
+          </Button>
+        </div>
+      </Section>
+
+      <Section title={t('Contact public keys')} hint={t('Public keys used to encrypt messages to recipients and verify their signatures.')}>
+        {contactKeys.length === 0 ? (
+          <div className="py-2 text-[12.5px] text-muted">{t('No contact public keys imported yet.')}</div>
+        ) : (
+          contactKeys.map((k) => (
+            <div key={k.fingerprint} className="flex items-center gap-3 border-b border-line py-2 last:border-0">
+              <Lock size={15} className="shrink-0 text-muted" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{k.name} {k.emails.length > 0 && <span className="font-normal text-muted">&lt;{k.emails.join(', ')}&gt;</span>}</div>
+                <div className="truncate font-mono text-[11.5px] text-faint">{k.fingerprint.match(/.{1,4}/g)?.join(' ')}</div>
+              </div>
+              <IconButton
+                title={t('Delete')}
+                onClick={async () => {
+                  if (window.confirm(t('Delete this OpenPGP key?'))) {
+                    await api.deletePgpKey(k.fingerprint)
+                    void load()
+                  }
+                }}
+              >
+                <Trash2 size={14} />
+              </IconButton>
+            </div>
+          ))
+        )}
+      </Section>
+    </>
+  )
+}
 
 function AboutTab() {
   const [dir, setDir] = useState('')
@@ -1098,9 +1452,11 @@ export default function SettingsView() {
           {tab === 'signatures' && <SignaturesTab />}
           {tab === 'templates' && <TemplatesTab />}
           {tab === 'rules' && <RulesTab />}
+          {tab === 'pgp' && <PgpTab />}
           {tab === 'ai' && <AiTab />}
           {tab === 'agents' && <AgentsTab />}
           {tab === 'calendars' && <CalendarsTab />}
+          {tab === 'integrations' && <IntegrationsTab />}
           {tab === 'server' && <ServerTab />}
           {tab === 'shortcuts' && (
             <Section title={t('Keyboard shortcuts')}>

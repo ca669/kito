@@ -17,9 +17,11 @@ import { all, get, inList, insert, now, run, update } from './db'
 import * as drafts from './drafts'
 import { bus } from './events'
 import { listHistory, record } from './history'
+import * as integrations from './integrations'
 import { type OAuthProvider, startOAuth } from './oauth'
 import { pendingOps, processOps } from './ops'
 import { tmpDir } from './paths'
+import * as pgp from './pgp'
 import { secretStoreName } from './secrets'
 import { discover, presets } from './providers'
 import * as Q from './queries'
@@ -365,6 +367,46 @@ export function createService(actor: ServiceActor) {
       (need('send', accountsOfMessages([messageId])), cal.rsvpInvite(messageId, response, { comment, actor })),
     rsvpEvent: (eventId: number, response: 'ACCEPTED' | 'TENTATIVE' | 'DECLINED') => (need('send', 'any'), cal.rsvpEvent(eventId, response, actor)),
     availability: (opts: Parameters<typeof cal.findAvailability>[0]) => cal.findAvailability(opts),
+
+    // ---------- integrations (tasks / tickets) ----------
+    listTaskIntegrations: () => integrations.listTaskIntegrations(),
+    saveTaskIntegration: (
+      provider: integrations.TaskProvider,
+      patch: Partial<integrations.TaskIntegrationConfig>,
+      token?: string | null,
+    ) => {
+      if (agent) throw new AccessError(t('Only in the app.'))
+      return integrations.saveTaskIntegration(provider, patch, token)
+    },
+    createTask: (input: integrations.CreateTaskInput) => {
+      if (agent) need('triage', 'any')
+      return integrations.createTask(input, actor)
+    },
+
+    // ---------- OpenPGP ----------
+    listPgpKeys: () => pgp.listPgpKeys(),
+    generatePgpKey: (input: { name: string; email: string; passphrase?: string }) => {
+      if (agent) throw new AccessError(t('Only in the app.'))
+      return pgp.generatePgpKey(input)
+    },
+    importPgpKey: (armored: string, passphrase?: string) => {
+      if (agent) throw new AccessError(t('Only in the app.'))
+      return pgp.importPgpKey(armored, passphrase)
+    },
+    deletePgpKey: (fingerprint: string) => {
+      if (agent) throw new AccessError(t('Only in the app.'))
+      return pgp.deletePgpKey(fingerprint)
+    },
+    pgpStatusForRecipients: (fromEmail: string, recipientEmails: string[]) => pgp.pgpStatusForRecipients(fromEmail, recipientEmails),
+    setDraftPgpMode: (draftId: number, mode: 'off' | 'sign' | 'encrypt') => {
+      setKV(`draftPgp:${draftId}`, mode)
+    },
+    getDraftPgpMode: (draftId: number) => getKV<'off' | 'sign' | 'encrypt'>(`draftPgp:${draftId}`, 'off'),
+    inspectPgpMessage: (messageId: number) => {
+      need('read', accountsOfMessages([messageId]))
+      const body = get<{ text: string | null; html: string | null }>('SELECT text, html FROM bodies WHERE message_id = ?', messageId)
+      return pgp.inspectAndDecryptPgp({ text: body?.text, html: body?.html })
+    },
 
     // ---------- settings & misc ----------
     getSettings: () => getSettings(),

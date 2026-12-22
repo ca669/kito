@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
-  AlarmClock, Archive, Bell, BellOff, Check, ChevronDown, ChevronRight, Circle, Clock, Coffee, Flag, FolderInput, Inbox, MailOpen, Mail, Newspaper,
+  AlarmClock, Archive, Bell, BellOff, Check, CheckSquare, ChevronDown, ChevronRight, Circle, Clock, Coffee, Flag, FolderInput, Inbox, MailOpen, Mail, Newspaper,
   Paperclip, PenLine, Pin, PinOff, RefreshCw, Search, ShieldCheck, ShieldX, Star, Trash2, TriangleAlert, Users, X,
 } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
@@ -451,6 +451,20 @@ export default function ThreadList() {
       { label: th.unread ? t('Mark as read') : t('Mark as unread'), icon: th.unread ? <MailOpen size={14} /> : <Mail size={14} />, hint: 'U', onClick: () => void act(th.unread ? 'read' : 'unread', ids) },
       { label: th.pinned ? t('Unpin') : t('Pin'), icon: <Pin size={14} />, hint: 'S', onClick: () => void act(th.pinned ? 'unpin' : 'pin', ids) },
       { label: t('Snooze…'), icon: <Clock size={14} />, hint: 'H', onClick: () => useStore.setState({ snoozeFor: ids, pickerMode: 'snooze' }) },
+      {
+        label: t('Create task or ticket…'),
+        icon: <CheckSquare size={14} />,
+        hint: 'T',
+        onClick: () =>
+          useStore.setState({
+            taskFor: {
+              threadId: th.thread_id,
+              subject: th.subject || '',
+              from: th.from.name ? `${th.from.name} <${th.from.email}>` : th.from.email,
+              snippet: th.snippet || '',
+            },
+          }),
+      },
       { label: th.set_aside ? t('Back to Inbox') : t('Set aside'), icon: <Coffee size={14} />, onClick: () => void act(th.set_aside ? 'unaside' : 'aside', ids) },
       { label: th.priority ? t('Remove priority') : t('Mark as priority'), icon: <Star size={14} />, onClick: () => void act(th.priority ? 'unpriority' : 'priority', ids) },
       { label: th.muted ? t('Unmute conversation') : t('Mute conversation'), icon: <BellOff size={14} />, hint: 'M', onClick: () => void act(th.muted ? 'unmute' : 'mute', ids) },

@@ -59,6 +59,7 @@ interface State {
   snoozeFor: number[] | null
   pickerMode: 'snooze' | 'remind'
   moveFor: number[] | null
+  taskFor: { threadId: number; subject: string; from: string; snippet: string } | null
   aiPanel: boolean
   /** phone layout: the sidebar is open as a drawer */
   drawer: boolean
@@ -122,6 +123,7 @@ export const useStore = create<State>((set, get) => ({
   snoozeFor: null,
   pickerMode: 'snooze',
   moveFor: null,
+  taskFor: null,
   aiPanel: false,
   drawer: false,
   secretStore: t('in the system password store'),

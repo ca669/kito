@@ -1,9 +1,10 @@
 import {
-  AlarmClock, Archive, ArrowLeft, BellOff, CalendarCheck, CalendarX, Check, ChevronDown, Clock, Coffee, Download, Eye, FileText, FolderInput,
-  Forward, Image as ImageIcon, Languages, Mail, MoreHorizontal, Paperclip, Pin, PinOff, Reply, ReplyAll, ShieldCheck, ShieldX, Sparkles,
+  AlarmClock, Archive, ArrowLeft, BellOff, CalendarCheck, CalendarX, Check, CheckSquare, ChevronDown, Clock, Coffee, Download, Eye, FileText, FolderInput,
+  Forward, Image as ImageIcon, Languages, Lock, Mail, MoreHorizontal, Paperclip, Pin, PinOff, Reply, ReplyAll, ShieldAlert, ShieldCheck, ShieldX, Sparkles,
   Star, Trash2, TriangleAlert, Undo2, X, Code2, Inbox,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { PgpInspectResult } from '../../../core/pgp'
 import type { AttachmentInfo, MessageView, ThreadView as TV } from '../../../shared/types'
 import { formatWhen } from '../../../shared/when'
 import { api, errorText, stream } from '../lib/api'
@@ -114,6 +115,21 @@ function MessageCard({
   const [stats, setStats] = useState({ remoteCount: 0, trackers: 0 })
   const [translation, setTranslation] = useState<string | null>(null)
   const [source, setSource] = useState<string | null>(null)
+  const [pgp, setPgp] = useState<PgpInspectResult | null>(null)
+  const hasPgp = Boolean((m.text && m.text.includes('-----BEGIN PGP')) || (m.html && m.html.includes('-----BEGIN PGP')))
+  useEffect(() => {
+    if (!open || !hasPgp) {
+      setPgp(null)
+      return
+    }
+    let cancelled = false
+    void api.inspectPgpMessage(m.id).then((res) => {
+      if (!cancelled) setPgp(res)
+    }).catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [open, hasPgp, m.id, m.body_state])
   const translate = async (target: string) => {
     setTranslation('')
     try {
@@ -184,8 +200,35 @@ function MessageCard({
             </div>
           )}
           {m.calendar_part && <InviteCard messageId={m.id} />}
+          {pgp && pgp.kind !== 'none' && (
+            <div
+              className={cx(
+                'mx-4 mb-2 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-1.5 text-[12px]',
+                pgp.error || pgp.signature === 'invalid'
+                  ? 'border-danger/30 bg-danger/10 text-danger'
+                  : pgp.signature === 'unknown-key'
+                    ? 'border-warning/30 bg-warning/10 text-warning'
+                    : 'border-success/30 bg-success/10 text-success',
+              )}
+            >
+              {pgp.kind === 'encrypted' ? <Lock size={13} /> : pgp.signature === 'valid' ? <ShieldCheck size={13} /> : <ShieldAlert size={13} />}
+              <span className="font-medium">
+                {pgp.kind === 'encrypted' ? t('OpenPGP encrypted') : t('OpenPGP signed')}
+              </span>
+              {pgp.signature === 'valid' && pgp.signer && (
+                <span>· {t('Valid signature from {signer}', { signer: pgp.signer })}</span>
+              )}
+              {pgp.signature === 'unknown-key' && pgp.signer && (
+                <span>· {t('Signed by unknown key ({id})', { id: pgp.signer })}</span>
+              )}
+              {pgp.signature === 'invalid' && <span>· {t('Invalid PGP signature')}</span>}
+              {pgp.error && <span>· {pgp.error}</span>}
+            </div>
+          )}
           <div className="px-2 pb-2">
-            {m.body_state === 1 || m.html || m.text ? (
+            {pgp && pgp.decryptedText !== undefined ? (
+              <div className="selectable whitespace-pre-wrap px-3 py-2 text-[14px] leading-relaxed text-fg">{pgp.decryptedText}</div>
+            ) : m.body_state === 1 || m.html || m.text ? (
               <MessageFrame
                 message={m}
                 allowRemote={allowRemote}
@@ -352,6 +395,21 @@ export default function ThreadView() {
         <IconButton title={thread.pinned ? t('Unpin (S)') : t('Pin (S)')} active={thread.pinned} onClick={() => void act(thread.pinned ? 'unpin' : 'pin', ids)}>{thread.pinned ? <PinOff size={16} /> : <Pin size={16} />}</IconButton>
         <IconButton title={t('Snooze (H)')} active={!!thread.snoozed_until} onClick={() => useStore.setState({ snoozeFor: ids, pickerMode: 'snooze' })}><Clock size={16} /></IconButton>
         <IconButton title={t('Set a reminder')} active={!!thread.reminder_at} onClick={() => useStore.setState({ snoozeFor: ids, pickerMode: 'remind' })}><AlarmClock size={16} /></IconButton>
+        <IconButton
+          title={t('Create task or ticket (T)')}
+          onClick={() =>
+            useStore.setState({
+              taskFor: {
+                threadId: thread.thread_id,
+                subject: thread.subject || '',
+                from: thread.from.name ? `${thread.from.name} <${thread.from.email}>` : thread.from.email,
+                snippet: thread.snippet || '',
+              },
+            })
+          }
+        >
+          <CheckSquare size={16} />
+        </IconButton>
         <IconButton title={t('Move (V)')} onClick={() => useStore.setState({ moveFor: ids })}><FolderInput size={16} /></IconButton>
         <IconButton title={t('Move to Trash (#)')} onClick={() => void act('trash', ids)}><Trash2 size={16} /></IconButton>
         <IconButton title={t('More')} onClick={(e) => setMore({ x: e.clientX, y: e.clientY + 12 })}><MoreHorizontal size={16} /></IconButton>
