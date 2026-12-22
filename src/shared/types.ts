@@ -338,6 +338,7 @@ export interface EventInput {
   all_day?: boolean
   attendees?: string[]
   conference_url?: string
+  alarm_minutes?: number | null
 }
 
 export interface SyncStatus {
@@ -380,6 +381,8 @@ export interface AppSettings {
   blockTrackers: boolean
   notifications: boolean
   notificationSound: boolean
+  calendarNotifications: boolean
+  calendarDefaultReminderMin: number | null
   launchAtLogin: boolean
   minimizeToTray: boolean
   ai: {

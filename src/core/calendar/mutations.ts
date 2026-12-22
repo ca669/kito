@@ -154,7 +154,9 @@ export async function createEvent(input: EventInput, actor = 'ui'): Promise<Cale
     organizer,
     attendees,
     conference_url: input.conference_url,
-    alarmMinutes: allDay ? null : DEFAULT_ALARM_MIN,
+    alarmMinutes: allDay
+      ? null
+      : (input.alarm_minutes !== undefined ? input.alarm_minutes : (getSettings().calendarDefaultReminderMin ?? null)),
   })
   const id = await writeResource(cal, src, uid, ics, null)
   record(actor, 'calendar.create', id, { summary, start: input.start, calendar: cal.name, attendees: attendees.map((a) => a.email) })
@@ -196,6 +198,7 @@ export async function updateEvent(
     all_day: patch.all_day,
     attendees: newAttendees,
     conference_url: patch.conference_url,
+    alarmMinutes: patch.alarm_minutes,
   }
   const { ics } = patchResource(row.ics || '', row.uid, p, {
     tz: userTimeZone(),

@@ -1,7 +1,7 @@
 // Event reminders (VALARM) and the scheduler hook: periodic sync + desktop notifications.
 import { t, tp } from '../../shared/i18n'
 import { bus, log } from '../events'
-import { getKV, setKV } from '../settings'
+import { getKV, getSettings, setKV } from '../settings'
 import { syncCalendars } from './calsync'
 import { listEvents } from './store'
 
@@ -39,14 +39,15 @@ type Fired = Record<string, number>
  */
 export function upcomingAlarms(windowMs: number, at = Date.now()): UpcomingAlarm[] {
   const fired = getKV<Fired>(FIRED_KEY, {})
+  const defaultMinutes = getSettings().calendarDefaultReminderMin
   const out: UpcomingAlarm[] = []
   for (const e of listEvents(at - GRACE_MS, at + windowMs + MAX_LEAD_MS)) {
     if (e.status === 'CANCELLED' || e.my_status === 'DECLINED') continue
     if (e.start < at - GRACE_MS) continue
     let specs = e.alarms
     if (!specs.length) {
-      if (e.all_day || e.source_kind === 'ics') continue
-      specs = [{ minutesBefore: DEFAULT_MINUTES }]
+      if (e.all_day || e.source_kind === 'ics' || defaultMinutes == null) continue
+      specs = [{ minutesBefore: defaultMinutes }]
     }
     for (const a of specs) {
       const fireAt = a.at ?? e.start - (a.minutesBefore ?? 0) * 60_000

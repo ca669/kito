@@ -269,6 +269,17 @@ const dict: Dictionary = {
     'None': 'Brak',
 
     // calendars
+    'Calendar reminders': 'Przypomnienia kalendarza',
+    'Applies to new events and synced events that have no reminder of their own (excluding all-day events and read-only ICS feeds).':
+      'Dotyczy nowych wydarzeń oraz zsynchronizowanych wydarzeń bez własnego przypomnienia (z wyjątkiem całodniowych i subskrypcji ICS tylko do odczytu).',
+    'Default event reminder': 'Domyślne przypomnienie',
+    'Show notifications for calendar events': 'Pokazuj powiadomienia systemowe o wydarzeniach z kalendarza',
+    'At time of event': 'W momencie rozpoczęcia',
+    '5 minutes before': '5 minut wcześniej',
+    '10 minutes before': '10 minut wcześniej',
+    '15 minutes before': '15 minut wcześniej',
+    '30 minutes before': '30 minut wcześniej',
+    '1 hour before': '1 godzinę wcześniej',
     'Calendar sources': 'Źródła kalendarzy',
     'Google Calendar is added automatically for accounts signed in with Google OAuth. Add others (iCloud, Fastmail, Nextcloud, ICS, local) in the Calendar view.':
       'Kalendarz Google dodaje się automatycznie dla kont zalogowanych przez Google OAuth. Inne (iCloud, Fastmail, Nextcloud, ICS, lokalny) dodasz w widoku Kalendarza.',

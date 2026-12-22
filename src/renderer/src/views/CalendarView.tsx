@@ -984,11 +984,16 @@ interface Draft {
   description: string
   attendees: string
   conference: string
+  reminder: string
 }
 
-function makeDraft(req: EditorReq, writable: CalendarInfo[]): Draft {
+function makeDraft(req: EditorReq, writable: CalendarInfo[], defaultReminderMin: number | null): Draft {
   const ev = req.ev
   const cal = ev?.calendar_id ?? (writable.find((c) => c.is_default) ?? writable[0])?.id
+  const evAlarm = ev?.alarms?.find((a) => a.minutesBefore != null)?.minutesBefore
+  const rem = ev
+    ? (evAlarm != null ? String(evAlarm) : 'none')
+    : (defaultReminderMin != null ? String(defaultReminderMin) : 'none')
   return {
     summary: ev?.summary ?? '',
     calendarId: cal ? String(cal) : '',
@@ -1001,6 +1006,7 @@ function makeDraft(req: EditorReq, writable: CalendarInfo[]): Draft {
     description: plainText(ev?.description),
     attendees: (ev?.attendees ?? []).map((a) => a.email).join(', '),
     conference: ev?.conference_url ?? '',
+    reminder: rem,
   }
 }
 
@@ -1029,7 +1035,7 @@ function EventEditor({ req, calendars, onClose, onSaved }: { req: EditorReq; cal
   const settings = useStore((s) => s.settings)
   const ev = req.ev
   const writable = useMemo(() => calendars.filter((c) => !c.readonly), [calendars])
-  const [initial] = useState(() => makeDraft(req, writable))
+  const [initial] = useState(() => makeDraft(req, writable, settings?.calendarDefaultReminderMin ?? 10))
   const [d, setD] = useState(initial)
   const [quick, setQuick] = useState('')
   const [busy, setBusy] = useState(false)
@@ -1092,6 +1098,7 @@ function EventEditor({ req, calendars, onClose, onSaved }: { req: EditorReq; cal
           all_day: d.allDay,
           attendees,
           conference_url: d.conference.trim() || undefined,
+          alarm_minutes: d.allDay || d.reminder === 'none' ? null : Number(d.reminder),
         })
         toast({ level: 'success', message: attendees.length ? t('Event created and invitations sent') : t('Event created') })
       } else {
@@ -1101,6 +1108,9 @@ function EventEditor({ req, calendars, onClose, onSaved }: { req: EditorReq; cal
         if (d.location !== initial.location) patch.location = d.location.trim()
         if (d.description !== initial.description) patch.description = d.description
         if (d.conference !== initial.conference) patch.conference_url = d.conference.trim()
+        if (d.reminder !== initial.reminder || d.allDay !== initial.allDay) {
+          patch.alarm_minutes = d.allDay || d.reminder === 'none' ? null : Number(d.reminder)
+        }
         if (attendees.join(',').toLowerCase() !== splitEmails(initial.attendees).join(',').toLowerCase()) patch.attendees = attendees
         if (!single && d.calendarId !== initial.calendarId) patch.calendar_id = Number(d.calendarId)
         const timeChanged = r.start !== ev.start || r.end !== ev.end || d.allDay !== ev.all_day
@@ -1204,6 +1214,26 @@ function EventEditor({ req, calendars, onClose, onSaved }: { req: EditorReq; cal
           {dateRow(t('Starts'), d.startDate, d.startTime, (v) => setStart(v, d.startTime), (v) => setStart(d.startDate, v))}
           {dateRow(t('Ends'), d.endDate, d.endTime, (v) => set('endDate', v), (v) => set('endTime', v))}
         </div>
+        {!d.allDay && (
+          <Field label={t('Reminder')}>
+            <Select
+              value={d.reminder}
+              onChange={(v) => set('reminder', v)}
+              options={[
+                { value: 'none', label: t('Off') },
+                { value: '0', label: t('At time of event') },
+                { value: '5', label: t('5 minutes before') },
+                { value: '10', label: t('10 minutes before') },
+                { value: '15', label: t('15 minutes before') },
+                { value: '30', label: t('30 minutes before') },
+                { value: '60', label: t('1 hour before') },
+                ...(!['none', '0', '5', '10', '15', '30', '60'].includes(d.reminder)
+                  ? [{ value: d.reminder, label: t('{n} min', { n: Number(d.reminder) }) }]
+                  : []),
+              ]}
+            />
+          </Field>
+        )}
         <Field label={t('Location')}>
           <input className={inputCls} value={d.location} placeholder={t('Address or room')} onChange={(e) => set('location', e.target.value)} />
         </Field>

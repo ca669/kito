@@ -228,7 +228,9 @@ function forwardEvent(ev: CoreEvent): void {
   if (ev.type === 'new-mail') void onNewMail(ev)
   if (ev.type === 'server-connection') tray?.setToolTip(ev.online ? t('Kito — home server connected') : t('Kito — no connection to the home server'))
   if (ev.type === 'reminder') notify(t('⏰ Reminder'), ev.subject || t('(no subject)'), () => send('deep-link', { kind: 'thread', id: ev.threadId }))
-  if (ev.type === 'toast' && ev.message.startsWith('📅') && (!win || !win.isVisible() || !win.isFocused())) notify(t('Calendar'), ev.message)
+  if (ev.type === 'toast' && ev.message.startsWith('📅') && backend.settings().calendarNotifications !== false) {
+    notify(t('Calendar'), ev.message, () => send('command', 'calendar'))
+  }
   send('core-event', ev)
 }
 

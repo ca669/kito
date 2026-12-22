@@ -116,7 +116,7 @@ const ThreadRow = memo(function ThreadRow({
   const { settings } = useStore()
   const showLogo = settings?.loadSenderLogos !== false
   const names = th.participants.length > 1 && th.message_count > 1
-    ? th.participants.slice(-3).map((p) => (p.name === 'Ja' || p.name === t('Me') ? t('Me') : displayName(p).split(' ')[0])).join(', ')
+    ? th.participants.slice(-3).map((p) => (p.name === 'Ja' || p.name === t('Me') ? t('Me') : displayName(p).split(' ')[0].replace(/,+$/, ''))).join(', ')
     : displayName(th.from)
   const readAction: DragAction = th.unread ? 'read' : 'unread'
   const stripBtn = compact ? 'h-[17px] w-[17px]' : 'h-[19px] w-[19px]'

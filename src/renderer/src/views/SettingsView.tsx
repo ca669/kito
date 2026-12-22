@@ -391,6 +391,7 @@ function NotificationsTab() {
     <>
       <Section title={t('System notifications')}>
         <Toggle checked={s.notifications} onChange={(v) => set({ notifications: v })} label={t('Show notifications for new mail')} />
+        <Toggle checked={s.calendarNotifications !== false} onChange={(v) => set({ calendarNotifications: v })} label={t('Show notifications for calendar events')} />
         <Toggle checked={s.notificationSound} onChange={(v) => set({ notificationSound: v })} label={t('Notification sound')} />
       </Section>
       <Section title={t('Mode per account')} hint={t('“Smart” = only messages from people and priority senders, no newsletters or automated mail.')}>
@@ -754,24 +755,46 @@ function AgentsTab() {
 }
 
 function CalendarsTab() {
+  const [st, set] = useSettings()
   const [sources, setSources] = useState<Awaited<ReturnType<typeof api.listCalendarSources>>>([])
   const toast = useStore((s) => s.toast)
   const load = async () => setSources(await api.listCalendarSources())
   useEffect(() => void load(), [])
+  const remVal = st.calendarDefaultReminderMin == null ? 'none' : String(st.calendarDefaultReminderMin)
   return (
-    <Section title={t('Calendar sources')} hint={t('Google Calendar is added automatically for accounts signed in with Google OAuth. Add others (iCloud, Fastmail, Nextcloud, ICS, local) in the Calendar view.')}>
-      {sources.map((s) => (
-        <div key={s.id} className="flex items-center gap-3 border-b border-line py-2 last:border-0">
-          <div className="min-w-0 flex-1">
-            <div className="font-medium">{s.name} <span className="text-[12px] font-normal text-muted">({s.kind})</span></div>
-            <div className="text-[12px] text-muted">{s.last_error ? <span className="text-danger">{s.last_error}</span> : s.last_sync ? t('synced {when}', { when: fullDate(s.last_sync) }) : ''}</div>
+    <>
+      <Section title={t('Calendar reminders')} hint={t('Applies to new events and synced events that have no reminder of their own (excluding all-day events and read-only ICS feeds).')}>
+        <Field label={t('Default event reminder')}>
+          <Select
+            value={remVal}
+            onChange={(v) => set({ calendarDefaultReminderMin: v === 'none' ? null : Number(v) })}
+            options={[
+              { value: 'none', label: t('Off') },
+              { value: '0', label: t('At time of event') },
+              { value: '5', label: t('5 minutes before') },
+              { value: '10', label: t('10 minutes before') },
+              { value: '15', label: t('15 minutes before') },
+              { value: '30', label: t('30 minutes before') },
+              { value: '60', label: t('1 hour before') },
+            ]}
+          />
+        </Field>
+        <Toggle checked={st.calendarNotifications !== false} onChange={(v) => set({ calendarNotifications: v })} label={t('Show notifications for calendar events')} />
+      </Section>
+      <Section title={t('Calendar sources')} hint={t('Google Calendar is added automatically for accounts signed in with Google OAuth. Add others (iCloud, Fastmail, Nextcloud, ICS, local) in the Calendar view.')}>
+        {sources.map((s) => (
+          <div key={s.id} className="flex items-center gap-3 border-b border-line py-2 last:border-0">
+            <div className="min-w-0 flex-1">
+              <div className="font-medium">{s.name} <span className="text-[12px] font-normal text-muted">({s.kind})</span></div>
+              <div className="text-[12px] text-muted">{s.last_error ? <span className="text-danger">{s.last_error}</span> : s.last_sync ? t('synced {when}', { when: fullDate(s.last_sync) }) : ''}</div>
+            </div>
+            <IconButton title={t('Sync')} onClick={() => void api.syncCalendars(s.id).then(load).catch((e) => toast({ level: 'error', message: errorText(e) }))}><RefreshCw size={14} /></IconButton>
+            <IconButton title={t('Remove')} onClick={async () => window.confirm(t('Remove this calendar source?')) && (await api.removeCalendarSource(s.id), void load())}><Trash2 size={14} /></IconButton>
           </div>
-          <IconButton title={t('Sync')} onClick={() => void api.syncCalendars(s.id).then(load).catch((e) => toast({ level: 'error', message: errorText(e) }))}><RefreshCw size={14} /></IconButton>
-          <IconButton title={t('Remove')} onClick={async () => window.confirm(t('Remove this calendar source?')) && (await api.removeCalendarSource(s.id), void load())}><Trash2 size={14} /></IconButton>
-        </div>
-      ))}
-      {!sources.length && <div className="py-2 text-[12.5px] text-muted">{t('No calendars.')}</div>}
-    </Section>
+        ))}
+        {!sources.length && <div className="py-2 text-[12.5px] text-muted">{t('No calendars.')}</div>}
+      </Section>
+    </>
   )
 }
 

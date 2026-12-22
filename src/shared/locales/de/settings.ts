@@ -271,6 +271,17 @@ export default {
     'None': 'Keine',
 
     // calendars
+    'Calendar reminders': 'Kalender-Erinnerungen',
+    'Applies to new events and synced events that have no reminder of their own (excluding all-day events and read-only ICS feeds).':
+      'Gilt für neue Termine sowie synchronisierte Termine ohne eigene Erinnerung (außer Ganztages-Termine und schreibgeschützte ICS-Abos).',
+    'Default event reminder': 'Standard-Erinnerung',
+    'Show notifications for calendar events': 'Systembenachrichtigungen für Kalendertermine anzeigen',
+    'At time of event': 'Zum Startzeitpunkt',
+    '5 minutes before': '5 Minuten vorher',
+    '10 minutes before': '10 Minuten vorher',
+    '15 minutes before': '15 Minuten vorher',
+    '30 minutes before': '30 Minuten vorher',
+    '1 hour before': '1 Stunde vorher',
     'Calendar sources': 'Kalenderquellen',
     'Google Calendar is added automatically for accounts signed in with Google OAuth. Add others (iCloud, Fastmail, Nextcloud, ICS, local) in the Calendar view.':
       'Google Kalender wird für Konten mit Google OAuth automatisch hinzugefügt. Weitere (iCloud, Fastmail, Nextcloud, ICS, lokal) fügst du in der Kalenderansicht hinzu.',

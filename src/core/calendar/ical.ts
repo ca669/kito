@@ -713,6 +713,7 @@ export interface EventPatch {
   all_day?: boolean
   attendees?: Attendee[]
   conference_url?: string | null
+  alarmMinutes?: number | null
 }
 
 /**
@@ -798,6 +799,14 @@ export function patchResource(
     for (const c of comps) setParticipants(c, organizer, patch.attendees)
     const after = attendeesOf(target).map((a) => a.email).sort().join(',')
     if (before !== after) significant = true
+  }
+  if (patch.alarmMinutes !== undefined) {
+    for (const va of target.getAllSubcomponents('valarm')) {
+      target.removeSubcomponent(va)
+    }
+    if (patch.alarmMinutes !== null) {
+      target.addSubcomponent(alarmComponent(patch.alarmMinutes))
+    }
   }
   bump(target, significant && ctx.bumpSequence)
   return { ics: serialize(cal), significant }

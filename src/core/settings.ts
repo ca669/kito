@@ -20,6 +20,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   blockTrackers: true,
   notifications: true,
   notificationSound: true,
+  calendarNotifications: true,
+  calendarDefaultReminderMin: 10,
   launchAtLogin: false,
   minimizeToTray: true,
   ai: {

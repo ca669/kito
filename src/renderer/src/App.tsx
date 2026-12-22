@@ -146,7 +146,10 @@ export default function App() {
         if (m) (st.setView('mail'), st.select(m.thread_id))
       }
     })
-    const offCmd = window.octo.on('command', (c: string) => c === 'compose' && useStore.getState().compose({ mode: 'new' }))
+    const offCmd = window.octo.on('command', (c: string) => {
+      if (c === 'compose') useStore.getState().compose({ mode: 'new' })
+      else if (c === 'calendar') useStore.getState().setView('calendar')
+    })
     return () => {
       offLink()
       offCmd()
