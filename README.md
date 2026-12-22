@@ -4,65 +4,123 @@
 
 # Kito
 
-### A fast, local-first email client with Smart Inbox, AI, calendar, and your own home server instead of somebody else's cloud.
+### A fast, local-first desktop mail client with Smart Inbox, OpenPGP, task integrations, AI, calendar, and your own home server.
 
+[![Version](https://img.shields.io/badge/version-0.4.0-2563eb?style=flat-square)](package.json)
 [![MIT license](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](LICENSE)
 [![macOS · Windows · Linux](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-18181b?style=flat-square)](#install)
 [![Languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Deutsch%20%C2%B7%20Polski-27272a?style=flat-square)](#features)
-[![MCP](https://img.shields.io/badge/AI%20agents-MCP%20%2B%20CLI-27272a?style=flat-square)](#ai-agents-cli-and-mcp)
+[![MCP](https://img.shields.io/badge/AI%20agents-CLI%20%2B%20MCP%20%2B%20Skills-27272a?style=flat-square)](#ai-agents-cli-and-mcp)
 
 <br /><br />
-<img src="docs/screenshots/desktop.png" alt="Kito desktop: Smart Inbox and conversation" width="1100" />
+<img src="docs/screenshots/desktop.png" alt="Kito desktop: Smart Inbox and conversation view" width="1100" />
 
 </div>
 
 ---
 
-**Kito** brings modern email workflows — Smart Inbox, drag-to-triage quick actions, Gatekeeper, snooze, send later, follow-up reminders, templates, AI writing help, and CalDAV calendar — to plain IMAP/SMTP accounts **without sending your mailbox to a vendor's cloud**. Your mail, passwords, and AI data stay on your computer, or on your own home server if you want 24/7 sync and a mobile web UI.
+**Kito** brings modern email workflows — Smart Inbox, drag-to-triage quick actions, Gatekeeper, snooze, send later, OpenPGP encryption, Mail-to-Task integrations, AI assistance, and a built-in CalDAV calendar — to standard IMAP/SMTP accounts **without routing your mailbox through a third-party cloud**. Your mail, passwords, PGP keys, and API tokens stay on your computer (or on your own home server if you want 24/7 sync and a mobile web UI).
 
-Kito speaks **English, German, and Polish** (follows your system language automatically, or switch anytime in *Settings → Appearance & general*).
+Kito speaks **English, German, and Polish** (follows your OS language automatically, or switch anytime in *Settings → Appearance & general*).
+
+---
 
 ## Features
 
-**Mail & Triage**
-- Multi-account IMAP/SMTP with autodiscovery: **mailbox.org** (incl. custom domains via MX), Gmail (app password or OAuth), Outlook / Microsoft 365 (OAuth), iCloud, Fastmail, Yahoo, Zoho, GMX, Proton Bridge, and any IMAP server.
-- Incremental sync, instant delivery via IMAP IDLE, conversation threading, and Gmail labels.
-- **Drag-to-Action quick strip**: hover any mail or draft and click or drag vertically across multiple rows to archive, mark read/unread, or delete in one smooth sweep (with `Cmd/Ctrl+Z` undo).
-- **Smart Inbox**: People / Notifications / Newsletters, collapsible group cards, Priority and Pinned — plus a collapsible or toggleable **All accounts** unified view so you can work globally or strictly per mailbox.
-- **Per-account customization**: custom mailbox names in the sidebar, 10 curated account colors (+ optional RGB picker), account color rings around avatars, and locally cached **sender brand logos** (BIMI + favicons, with privacy toggle).
-- **Gatekeeper**: screen new senders before they reach your inbox; accept or block individual addresses or whole domains.
-- **Done**, pin, **snooze** in natural language, **set aside**, **remind me if nobody replies**, mute, one-click **unsubscribe** (RFC 8058), **undo**, and **undo send**.
-- **Rich composer**: dialog mode by default (toggleable to inline in Settings), live **signature preview** right inside the message, **templates with placeholders**, aliases, **send later**, and server-synced drafts.
-- Full-text search with Gmail-style operators (`from: has:attachment newer_than:7d in: filename:` …) and **smart folders**.
-- Safe HTML rendering: remote images and **tracking pixels blocked** by default.
+### Mail & Fast Triage
+- **Multi-account IMAP/SMTP with autodiscovery**: works with Gmail (app password or OAuth), Outlook / Microsoft 365 (OAuth), iCloud, Fastmail, mailbox.org, Yahoo, Zoho, GMX, mail.com, Proton Bridge, and any custom IMAP/SMTP server.
+- **Smart Inbox & Flexible Sidebar**: automatically separates *People*, *Notifications*, and *Newsletters* with collapsible group cards, *Priority* and *Pinned*. Collapse or disable the unified *All accounts* section to work strictly per mailbox, with compact one-line account rows and unread badges.
+- **Drag-to-Action Quick Strip**: hover any message or draft and click or drag vertically across multiple rows to archive, mark read/unread, or delete in a single sweep (with full `Cmd/Ctrl+Z` undo).
+- **Gatekeeper**: screen first-time senders before they land in your inbox — accept or block individual addresses or entire domains.
+- **Workflows**: Done, Pin, natural-language **Snooze**, **Set Aside**, **Remind me if nobody replies**, Mute, one-click RFC 8058 **Unsubscribe**, **Undo**, and configurable **Undo Send**.
+- **Per-account visual identity**: custom mailbox names in the sidebar, 10 curated account colors (+ optional RGB picker), account color rings around avatars, and locally cached sender brand logos (BIMI + favicons, with a privacy toggle).
+- **Fast inline search & Smart Folders**: toggle search right in the mailbox header (`Cmd/Ctrl+F` or `/`) with Gmail-style operators (`from:`, `has:attachment`, `newer_than:7d`, `in:`, `filename:`), and save frequent searches as smart folders.
+- **Privacy by default**: remote images and tracking pixels are blocked automatically; passwords, OAuth tokens, integration tokens, and private PGP keys live in your OS secret store (macOS Keychain, Windows Credential Manager, GNOME Keyring / KWallet).
 
-**AI** *(local with [Ollama](https://ollama.com), or Claude with your own API key)*
-- Thread summaries, reply drafts in your voice, rewrite / shorten / change tone, translate, quick replies, write from a prompt, and **ask questions across your whole mailbox** with cited sources.
-
-**Calendar & Contacts**
-- **mailbox.org**, iCloud, Fastmail, Nextcloud (CalDAV), Google Calendar, ICS subscriptions, and local calendars; day / week / month / agenda views, invitations with Yes / Maybe / No, and **free slots**.
-- Address book built from your mail plus Google Contacts.
+### Rich Composer & OpenPGP Encryption
 
 <div align="center">
-<img src="docs/screenshots/calendar.png" alt="Kito calendar: week view" width="900" />
+<img src="docs/screenshots/composer.png" alt="Kito composer dialog with live signature preview and OpenPGP lock" width="960" />
 </div>
 
-**Home Server (instead of a vendor cloud)**
-- `kito serve` on an always-on machine (Raspberry Pi, NAS, old laptop, or Docker) sends scheduled mail and wakes snoozed mail and reminders while your computers are off, with a phone-friendly web UI.
+- **Dialog or inline composer**: opens in a clean dialog by default (toggleable to inline below the thread), with live rendered **signature preview**, **templates with placeholders**, sender aliases, **send later**, and server-synced drafts.
+- **Built-in OpenPGP** *(via `openpgp.js`, no external GPG required)*:
+  - Generate modern **Curve25519** key pairs locally or import existing ASCII-armored public/private keys under *Settings → OpenPGP*.
+  - Sign or encrypt & sign outgoing messages directly from the lock icon in the composer footer (automatically encrypts to your own key as well so sent messages stay readable).
+  - Incoming PGP-encrypted and signed emails are automatically decrypted and verified with clear status badges.
+
+### Task & Ticket Integrations
+
+<div align="center">
+<img src="docs/screenshots/integrations.png" alt="Kito integrations: Apple Reminders, Todoist, GitHub Issues, Jira Cloud, Linear" width="960" />
+</div>
+
+- Turn any email into a task or issue with a single click or shortcut **`T`** — prefilled with subject, sender, snippet, optional due date, and an automatic deep link (`kito-mail://thread/<id>`) back to the conversation.
+- **Supported destinations**:
+  - **Apple Reminders** *(native macOS integration — works out of the box with no API token)*
+  - **Todoist**
+  - **GitHub Issues**
+  - **Jira Cloud**
+  - **Linear**
+
+### Calendar & Menu Bar Meetings
+
+<div align="center">
+<img src="docs/screenshots/calendar.png" alt="Kito calendar week view" width="960" />
+</div>
+
+- **CalDAV, Google Calendar, ICS & local calendars**: connect iCloud, Fastmail, Nextcloud, mailbox.org, Google Calendar, read-only ICS feeds, or keep calendars purely local.
+- Day, Week, Month, and Agenda views, RSVP to email invitations (*Yes / Maybe / No*), and a **Find a free slot** helper.
+- **Configurable event reminders & system notifications**: choose your default reminder lead time (*Off*, *At time of event*, *5 / 10 / 15 / 30 min*, *1 hour*) globally in *Settings → Calendars* or per event.
+- **Menu bar next-meeting & 1-click Join**: the system tray / macOS menu bar shows your next upcoming event, displays a subtle countdown shortly before start, and lets you open video meeting links with one click.
+
+### Themes, Customization & Native macOS Feel
+
+<div align="center">
+<img src="docs/screenshots/settings.png" alt="Kito settings with 5 color palettes" width="960" />
+</div>
+
+- **5 curated color palettes** (*Midnight*, *Amber*, *Forest*, *Indigo*, *Monochrome*) in both Light and Dark modes (or match your OS automatically).
+- **Frameless macOS titlebar** (`hiddenInset`) with integrated traffic lights, native overlay scrollbars, `Cmd+,` settings shortcut, and grouped searchable settings.
+
+### Local or Cloud AI
+- Works **100% locally with [Ollama](https://ollama.com)** or with **Claude** using your own API key.
+- Thread summaries, reply drafts in your persona/voice, rewrite / shorten / change tone, translate, quick replies, write from a prompt, and **Ask AI** across your entire mailbox with clickable message citations.
+
+### Home Server *(optional)*
+- Run `kito serve` on a Raspberry Pi, NAS, old laptop, or Docker container for 24/7 scheduled sending, snooze wake-ups, reminders, and a mobile-friendly web UI — no vendor cloud required.
+
+---
+
+## AI agents: CLI, MCP and Skills
+
+Kito includes an agent-friendly CLI (`kito` / `kito-cli`) with compact **TOON** output (`--toon`), a single-command inbox/calendar dashboard, and **`--confirm`** safety previews for destructive actions (sending, permanent deletion, deleting drafts or events).
+
+```bash
+kito                                          # compact TOON dashboard
+kito emails --toon                            # Smart Inbox
+kito search --filter "from:anna newer_than:7d" --toon
+kito draft --reply-to 123 --body "Thanks, Friday works for me."
+kito send 45 --at "tomorrow 9:00" --confirm
+kito skill list                               # check installed agent skills
+```
+
+- **One-click Agent Skills** (*Settings → AI agents & CLI*): install the `kito-axi` skill directly into **Claude Code**, **Codex**, or **Antigravity**.
+- **MCP Server**: copy the ready-made `claude mcp add …` command or `claude_desktop_config.json` snippet directly from Settings.
+- Every account defaults to **read-only** agent access until you explicitly grant *Triage* or *Send (+ calendar)* in the app.
+
+---
 
 ## Install
 
-**macOS (Apple Silicon & Intel):** build a `.dmg` / `.zip` from source (`npm run dist:mac`). Local builds are automatically ad-hoc signed with `dev.kito.mail` so macOS notifications work out of the box.
-
-**Windows:** build the NSIS installer (`npm run dist`).
-
-**Linux:** build AppImage / `.deb` (`npm run dist:linux`).
-
-**Docker (Home Server):**
-```bash
-docker compose -f deploy/docker-compose.yml up -d --build
-docker compose -f deploy/docker-compose.yml exec octopus octo server pair
-```
+- **macOS (Apple Silicon & Intel)**: build a `.dmg` / `.zip` from source (`npm run dist:mac`). Local builds are automatically ad-hoc signed with `dev.kito.mail` so macOS notifications work out of the box.
+- **Windows**: build the NSIS installer (`npm run dist`).
+- **Linux**: build AppImage / `.deb` (`npm run dist:linux`).
+- **Docker (Home Server)**:
+  ```bash
+  docker compose -f deploy/docker-compose.yml up -d --build
+  docker compose -f deploy/docker-compose.yml exec octopus kito server pair
+  ```
 
 Keep the home server on your private network and reach it remotely via Tailscale or WireGuard; see [SECURITY.md](SECURITY.md).
 
@@ -84,20 +142,6 @@ App data locations:
 - **Windows:** `%APPDATA%\Kito`
 - **Linux:** `~/.config/Kito`
 
-Passwords and OAuth tokens are stored in the OS secret store (macOS Keychain, Windows Credential Manager, GNOME Keyring / KWallet), never in the SQLite database.
-
-## AI agents: CLI and MCP
-
-```bash
-kito emails                                   # Smart Inbox
-kito search --filter "from:anna newer_than:7d"
-kito draft --reply-to 123 --body "Thanks, Friday works for me."
-kito send 45 --at "tomorrow 9:00"
-kito unschedule 45
-```
-
-Copy the ready-made `claude mcp add …` command directly from *Settings → AI agents & CLI*. Each account starts with **read-only** agent access until you raise it in the app.
-
 ## Tests
 
 ```bash
@@ -105,6 +149,7 @@ npm run typecheck
 npm run i18n:check    # verifies English, German and Polish translations
 npm run greenmail     # local test mail server (Java 17+), keep running
 npm test              # mail engine, home server and calendar tests
+node --test tests/pgp.test.mjs
 ```
 
 ## License
