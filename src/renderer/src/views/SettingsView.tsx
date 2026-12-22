@@ -995,6 +995,7 @@ const SHORTCUTS: [string, string][] = [
 function IntegrationsTab() {
   const [list, setList] = useState<TaskIntegrationView[]>([])
   const [tokens, setTokens] = useState<Record<string, string>>({})
+  const [expanded, setExpanded] = useState<TaskProvider | null>(null)
   const [busy, setBusy] = useState<TaskProvider | null>(null)
   const toast = useStore((s) => s.toast)
 
@@ -1034,145 +1035,188 @@ function IntegrationsTab() {
     setBusy(null)
   }
 
-  const labels: Record<TaskProvider, { title: string; hint: string; tokenLabel?: string }> = {
+  const metaMap: Record<TaskProvider, { title: string; hint: string; badge: string; color: string; tokenLabel?: string }> = {
     'apple-reminders': {
       title: 'Apple Reminders',
       hint: t('Native macOS Reminders app — works without an API token. Press T on any email to create a reminder.'),
+      badge: 'R',
+      color: '#3b82f6',
     },
     todoist: {
       title: 'Todoist',
       hint: t('Create tasks in Todoist with a link back to the email.'),
+      badge: 'T',
+      color: '#e44332',
       tokenLabel: t('API token'),
     },
     github: {
       title: 'GitHub Issues',
       hint: t('Create GitHub issues in a repository from any email.'),
+      badge: 'GH',
+      color: '#24292f',
       tokenLabel: t('Personal access token'),
     },
     jira: {
       title: 'Jira Cloud',
       hint: t('Create Jira issues directly from emails using your Atlassian API token.'),
+      badge: 'J',
+      color: '#2684ff',
       tokenLabel: t('API token'),
     },
     linear: {
       title: 'Linear',
       hint: t('Create Linear issues in a team from any email.'),
+      badge: 'L',
+      color: '#5e6ad2',
       tokenLabel: t('API key'),
     },
   }
 
   return (
-    <>
+    <div className="flex flex-col gap-3">
       {list.filter((x) => x.available).map((item) => {
-        const meta = labels[item.provider]
+        const meta = metaMap[item.provider]
+        const isOpen = expanded === item.provider
+        const isReady = item.hasToken && item.enabled
         return (
-          <Section key={item.provider} title={meta.title} hint={meta.hint}>
-            <div className="flex items-center justify-between py-1">
-              <Toggle
-                checked={item.enabled}
-                onChange={(v) => updateLocal(item.provider, { enabled: v })}
-                label={t('Enabled')}
-              />
-              {item.provider !== 'apple-reminders' && item.hasToken && (
-                <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11.5px] font-medium text-success">
-                  {t('Connected')}
-                </span>
-              )}
-            </div>
-            {item.provider === 'apple-reminders' && (
-              <Field label={t('List name (optional)')} hint={t('Leave empty to use your default Reminders list.')}>
-                <input
-                  className={inputCls}
-                  value={item.listName || ''}
-                  placeholder="Reminders"
-                  onChange={(e) => updateLocal(item.provider, { listName: e.target.value })}
-                />
-              </Field>
-            )}
-            {item.provider === 'github' && (
-              <Field label={t('Repository (owner/repo)')}>
-                <input
-                  className={inputCls}
-                  value={item.repo || ''}
-                  placeholder="owner/repo"
-                  onChange={(e) => updateLocal(item.provider, { repo: e.target.value })}
-                />
-              </Field>
-            )}
-            {item.provider === 'jira' && (
-              <div className="grid grid-cols-2 gap-x-3 max-md:grid-cols-1">
-                <Field label={t('Jira URL')}>
-                  <input
-                    className={inputCls}
-                    value={item.baseUrl || ''}
-                    placeholder="https://company.atlassian.net"
-                    onChange={(e) => updateLocal(item.provider, { baseUrl: e.target.value })}
+          <div key={item.provider} className="overflow-hidden rounded-2xl border border-line bg-surface transition-colors">
+            <button
+              type="button"
+              onClick={() => setExpanded(isOpen ? null : item.provider)}
+              className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-hover/60"
+            >
+              <span
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[13px] font-bold text-white shadow-sm"
+                style={{ background: meta.color }}
+              >
+                {meta.badge}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[14px] font-semibold text-fg">{meta.title}</span>
+                  {isReady ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success">
+                      <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                      {t('Connected')}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-faint">
+                      {t('Off')}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-0.5 truncate text-[12.5px] text-muted">{meta.hint}</div>
+              </div>
+              <span className="text-muted">
+                {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              </span>
+            </button>
+
+            {isOpen && (
+              <div className="border-t border-line bg-bg/40 px-5 py-3.5">
+                <div className="mb-2">
+                  <Toggle
+                    checked={item.enabled}
+                    onChange={(v) => updateLocal(item.provider, { enabled: v })}
+                    label={t('Enabled')}
                   />
-                </Field>
-                <Field label={t('Email address')}>
-                  <input
-                    className={inputCls}
-                    value={item.email || ''}
-                    placeholder="you@company.com"
-                    onChange={(e) => updateLocal(item.provider, { email: e.target.value })}
-                  />
-                </Field>
-                <Field label={t('Project key')}>
-                  <input
-                    className={inputCls}
-                    value={item.projectKey || ''}
-                    placeholder="ENG"
-                    onChange={(e) => updateLocal(item.provider, { projectKey: e.target.value })}
-                  />
-                </Field>
-                <Field label={t('Issue type')}>
-                  <input
-                    className={inputCls}
-                    value={item.issueType || 'Task'}
-                    placeholder="Task"
-                    onChange={(e) => updateLocal(item.provider, { issueType: e.target.value })}
-                  />
-                </Field>
+                </div>
+                {item.provider === 'apple-reminders' && (
+                  <Field label={t('List name (optional)')} hint={t('Leave empty to use your default Reminders list.')}>
+                    <input
+                      className={inputCls}
+                      value={item.listName || ''}
+                      placeholder="Reminders"
+                      onChange={(e) => updateLocal(item.provider, { listName: e.target.value })}
+                    />
+                  </Field>
+                )}
+                {item.provider === 'github' && (
+                  <Field label={t('Repository (owner/repo)')}>
+                    <input
+                      className={inputCls}
+                      value={item.repo || ''}
+                      placeholder="owner/repo"
+                      onChange={(e) => updateLocal(item.provider, { repo: e.target.value })}
+                    />
+                  </Field>
+                )}
+                {item.provider === 'jira' && (
+                  <div className="grid grid-cols-2 gap-x-3 max-md:grid-cols-1">
+                    <Field label={t('Jira URL')}>
+                      <input
+                        className={inputCls}
+                        value={item.baseUrl || ''}
+                        placeholder="https://company.atlassian.net"
+                        onChange={(e) => updateLocal(item.provider, { baseUrl: e.target.value })}
+                      />
+                    </Field>
+                    <Field label={t('Email address')}>
+                      <input
+                        className={inputCls}
+                        value={item.email || ''}
+                        placeholder="you@company.com"
+                        onChange={(e) => updateLocal(item.provider, { email: e.target.value })}
+                      />
+                    </Field>
+                    <Field label={t('Project key')}>
+                      <input
+                        className={inputCls}
+                        value={item.projectKey || ''}
+                        placeholder="ENG"
+                        onChange={(e) => updateLocal(item.provider, { projectKey: e.target.value })}
+                      />
+                    </Field>
+                    <Field label={t('Issue type')}>
+                      <input
+                        className={inputCls}
+                        value={item.issueType || 'Task'}
+                        placeholder="Task"
+                        onChange={(e) => updateLocal(item.provider, { issueType: e.target.value })}
+                      />
+                    </Field>
+                  </div>
+                )}
+                {item.provider === 'linear' && (
+                  <Field label={t('Team key')}>
+                    <input
+                      className={inputCls}
+                      value={item.teamKey || ''}
+                      placeholder="ENG"
+                      onChange={(e) => updateLocal(item.provider, { teamKey: e.target.value })}
+                    />
+                  </Field>
+                )}
+                {item.provider !== 'apple-reminders' && (
+                  <Field
+                    label={meta.tokenLabel || t('API token')}
+                    hint={item.hasToken ? t('Token stored {where}. Leave empty to keep the current one.', { where: useStore.getState().secretStore }) : undefined}
+                  >
+                    <input
+                      type="password"
+                      className={inputCls}
+                      value={tokens[item.provider] || ''}
+                      placeholder={item.hasToken ? '••••••••••••' : ''}
+                      onChange={(e) => setTokens((prev) => ({ ...prev, [item.provider]: e.target.value }))}
+                    />
+                  </Field>
+                )}
+                <div className="mt-1 flex items-center gap-2 pt-2">
+                  <Button size="sm" variant="primary" disabled={busy === item.provider} onClick={() => void save(item)}>
+                    {busy === item.provider && <Spinner className="h-3.5 w-3.5" />} {t('Save')}
+                  </Button>
+                  {item.provider !== 'apple-reminders' && item.hasToken && (
+                    <Button size="sm" variant="ghost" disabled={busy === item.provider} onClick={() => void save(item, true)}>
+                      {t('Remove token')}
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
-            {item.provider === 'linear' && (
-              <Field label={t('Team key')}>
-                <input
-                  className={inputCls}
-                  value={item.teamKey || ''}
-                  placeholder="ENG"
-                  onChange={(e) => updateLocal(item.provider, { teamKey: e.target.value })}
-                />
-              </Field>
-            )}
-            {item.provider !== 'apple-reminders' && (
-              <Field
-                label={meta.tokenLabel || t('API token')}
-                hint={item.hasToken ? t('Token stored {where}. Leave empty to keep the current one.', { where: useStore.getState().secretStore }) : undefined}
-              >
-                <input
-                  type="password"
-                  className={inputCls}
-                  value={tokens[item.provider] || ''}
-                  placeholder={item.hasToken ? '••••••••••••' : ''}
-                  onChange={(e) => setTokens((prev) => ({ ...prev, [item.provider]: e.target.value }))}
-                />
-              </Field>
-            )}
-            <div className="flex items-center gap-2 py-2">
-              <Button size="sm" variant="primary" disabled={busy === item.provider} onClick={() => void save(item)}>
-                {busy === item.provider && <Spinner className="h-3.5 w-3.5" />} {t('Save')}
-              </Button>
-              {item.provider !== 'apple-reminders' && item.hasToken && (
-                <Button size="sm" variant="ghost" disabled={busy === item.provider} onClick={() => void save(item, true)}>
-                  {t('Remove token')}
-                </Button>
-              )}
-            </div>
-          </Section>
+          </div>
         )
       })}
-    </>
+    </div>
   )
 }
 

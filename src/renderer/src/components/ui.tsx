@@ -205,13 +205,13 @@ export function Menu({ items, anchor, onClose }: { items: MenuItem[]; anchor: { 
   return createPortal(
     <div
       ref={ref}
-      className="anim-in fixed z-[60] min-w-[200px] rounded-xl border border-line bg-surface py-1.5"
+      className="anim-in fixed z-[60] min-w-[216px] rounded-xl border border-line bg-surface/95 p-1.5 backdrop-blur-md"
       style={{ left: pos?.x ?? anchor.x, top: pos?.y ?? anchor.y, boxShadow: 'var(--shadow)' }}
       onMouseDown={(e) => e.stopPropagation()}
     >
       {items.map((it, i) =>
         it.separator ? (
-          <div key={i} className="my-1 border-t border-line" />
+          <div key={i} className="mx-1.5 my-1 border-t border-line/80" />
         ) : (
           <button
             key={i}
@@ -221,13 +221,13 @@ export function Menu({ items, anchor, onClose }: { items: MenuItem[]; anchor: { 
               it.onClick?.()
             }}
             className={cx(
-              'flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] hover:bg-hover disabled:opacity-40',
-              it.danger && 'text-danger',
+              'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors disabled:opacity-40',
+              it.danger ? 'text-danger hover:bg-danger/10' : 'text-fg hover:bg-hover',
             )}
           >
-            <span className={cx('flex w-4 justify-center', it.danger ? 'text-danger' : 'text-muted')}>{it.icon}</span>
-            <span className="flex-1">{it.label}</span>
-            {it.hint && <span className="text-[11px] text-faint">{it.hint}</span>}
+            <span className={cx('flex w-4 shrink-0 justify-center', it.danger ? 'text-danger' : 'text-muted')}>{it.icon}</span>
+            <span className="flex-1 truncate">{it.label}</span>
+            {it.hint && <span className="ml-2 shrink-0 font-mono text-[11px] text-faint">{it.hint}</span>}
           </button>
         ),
       )}
