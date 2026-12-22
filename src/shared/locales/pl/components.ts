@@ -34,6 +34,7 @@ const dict: Dictionary = {
     'Smart folder': 'Inteligentny folder',
     'Less': 'Mniej',
     'Collapse': 'Zwiń',
+    'Retry': 'Spróbuj ponownie',
 
     // mailboxes and folder roles
     'Inbox': 'Odebrane',

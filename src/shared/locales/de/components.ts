@@ -34,6 +34,7 @@ export default {
     'Smart folder': 'Intelligenter Ordner',
     'Less': 'Weniger',
     'Collapse': 'Einklappen',
+    'Retry': 'Erneut versuchen',
 
     // mailboxes and folder roles
     'Inbox': 'Posteingang',

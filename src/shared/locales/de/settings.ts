@@ -271,6 +271,11 @@ export default {
     'None': 'Keine',
 
     // calendars
+    'General': 'Allgemein',
+    'Mail': 'E-Mail',
+    'Calendar & AI': 'Kalender & KI',
+    'System': 'System',
+    'Filter settings…': 'Einstellungen filtern…',
     'Calendar reminders': 'Kalender-Erinnerungen',
     'Applies to new events and synced events that have no reminder of their own (excluding all-day events and read-only ICS feeds).':
       'Gilt für neue Termine sowie synchronisierte Termine ohne eigene Erinnerung (außer Ganztages-Termine und schreibgeschützte ICS-Abos).',

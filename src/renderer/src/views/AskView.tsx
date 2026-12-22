@@ -16,19 +16,20 @@ interface Turn {
   error?: string
 }
 
-const EXAMPLES = [
-  t('Which invoices did I get this month, and for how much?'),
-  t("What did I promise to reply to but haven't yet?"),
-  t('When is the deadline for the project Sebastian wrote about?'),
-  t('Summarize the most important messages from developers in the last week'),
-]
-
 export default function AskView() {
   const { setView, select, setMailbox, settings } = useStore()
   const [turns, setTurns] = useState<Turn[]>([])
   const [q, setQ] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), [turns])
+  const examples = [
+    t('Which invoices did I get this month, and for how much?'),
+    t("What did I promise to reply to but haven't yet?"),
+    t('When is the deadline for the project Sebastian wrote about?'),
+    t('Summarize the most important messages from developers in the last week'),
+  ]
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [turns])
 
   const ask = async (question: string) => {
     if (!question.trim()) return
@@ -61,7 +62,13 @@ export default function AskView() {
         <DrawerButton />
         <Sparkles size={16} className="text-accent" />
         <div className="flex-1 font-semibold">{t('Ask AI about your mail')}</div>
-        <span className="text-[12px] text-muted max-md:hidden">{settings?.ai.provider === 'claude' ? `Claude (${settings.ai.claudeModel})` : settings?.ai.provider === 'ollama' ? t('Ollama ({model}) — local', { model: settings.ai.ollamaModel }) : t('AI off')}</span>
+        <span className="text-[12px] text-muted max-md:hidden">
+          {settings?.ai?.provider === 'claude'
+            ? `Claude (${settings.ai.claudeModel})`
+            : settings?.ai?.provider === 'ollama'
+              ? t('Ollama ({model}) — local', { model: settings.ai.ollamaModel })
+              : t('AI off')}
+        </span>
         <IconButton title={t('Close')} onClick={() => setView('mail')}><X size={16} /></IconButton>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 max-md:px-3 max-md:py-4">
@@ -72,7 +79,7 @@ export default function AskView() {
               <div className="text-[18px] font-semibold">{t('What do you want to ask your mail?')}</div>
               <div className="mt-1 text-[13px] text-muted">{t('Answers are based on your messages, with sources [#ID].')}</div>
               <div className="mx-auto mt-5 grid max-w-[640px] grid-cols-2 max-md:grid-cols-1 gap-2">
-                {EXAMPLES.map((e) => (
+                {examples.map((e) => (
                   <button key={e} onClick={() => void ask(e)} className="rounded-xl border border-line bg-surface p-3 text-left text-[13px] hover:bg-hover">{e}</button>
                 ))}
               </div>

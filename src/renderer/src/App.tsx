@@ -1,5 +1,5 @@
 import { Command, PenSquare, Sparkles } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { Component, type ErrorInfo, lazy, type ReactNode, Suspense, useEffect, useRef } from 'react'
 import CommandPalette from './components/CommandPalette'
 import Composer from './components/Composer'
 import DrawerButton from './components/DrawerButton'
@@ -32,6 +32,11 @@ function useShortcuts() {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const st = useStore.getState()
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault()
+        st.setView(st.view === 'settings' ? 'mail' : 'settings')
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         useStore.setState({ palette: !st.palette })
@@ -127,6 +132,37 @@ function usePhoneHistory(narrow: boolean) {
   }, [narrow, selected, drawer])
 }
 
+class ViewErrorBoundary extends Component<{ viewKey: string; children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null }
+  static getDerivedStateFromError(error: Error) {
+    return { error }
+  }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('[Kito UI error]', error, info.componentStack)
+  }
+  componentDidUpdate(prevProps: { viewKey: string }) {
+    if (prevProps.viewKey !== this.props.viewKey && this.state.error) {
+      this.setState({ error: null })
+    }
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+          <div className="text-[15px] font-semibold text-danger">{this.state.error.message || 'Unexpected UI error'}</div>
+          <button
+            onClick={() => this.setState({ error: null })}
+            className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[13px] hover:bg-hover"
+          >
+            {t('Retry')}
+          </button>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
 export default function App() {
   const { ready, view, accounts, composer, selected, boot, setView, mailbox, drawer } = useStore()
   const narrow = useNarrow()
@@ -181,39 +217,41 @@ export default function App() {
         </div>
       )}
       <main className="flex min-w-0 flex-1 flex-col">
-        {view === 'mail' && (
-          <>
-            {!phoneThread && (
-              <div className="flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-surface px-4 max-md:gap-1.5 max-md:px-2">
-                <DrawerButton />
-                <SearchBar />
-                <span className="flex-1 max-md:hidden" />
-                <IconButton title={t('Ask AI about your mail')} onClick={() => setView('ask')}><Sparkles size={16} className="text-accent" /></IconButton>
-                {!narrow && <IconButton title={t('Commands (Ctrl+K)')} onClick={() => useStore.setState({ palette: true })}><Command size={16} /></IconButton>}
-              </div>
-            )}
-            <div className="relative flex min-h-0 flex-1">
-              {!phoneThread && <ThreadList />}
-              {(!narrow || phoneThread) && <ThreadView />}
-              {narrow && !phoneThread && (
-                <button
-                  title={t('New message')}
-                  onClick={() => useStore.getState().compose({ mode: 'new' })}
-                  className="absolute bottom-5 right-5 z-20 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-accent-fg"
-                  style={{ boxShadow: 'var(--shadow)' }}
-                >
-                  <PenSquare size={22} />
-                </button>
+        <ViewErrorBoundary viewKey={view}>
+          {view === 'mail' && (
+            <>
+              {!phoneThread && (
+                <div className="flex h-[52px] shrink-0 items-center gap-3 border-b border-line bg-surface px-4 max-md:gap-1.5 max-md:px-2">
+                  <DrawerButton />
+                  <SearchBar />
+                  <span className="flex-1 max-md:hidden" />
+                  <IconButton title={t('Ask AI about your mail')} onClick={() => setView('ask')}><Sparkles size={16} className="text-accent" /></IconButton>
+                  {!narrow && <IconButton title={t('Commands (Ctrl+K)')} onClick={() => useStore.setState({ palette: true })}><Command size={16} /></IconButton>}
+                </div>
               )}
-            </div>
-          </>
-        )}
-        <Suspense fallback={<div className="flex flex-1 items-center justify-center text-muted"><Spinner /></div>}>
-          {view === 'settings' && <SettingsView />}
-          {view === 'calendar' && <CalendarView />}
-          {view === 'contacts' && <ContactsView />}
-        </Suspense>
-        {view === 'ask' && <AskView />}
+              <div className="relative flex min-h-0 flex-1">
+                {!phoneThread && <ThreadList />}
+                {(!narrow || phoneThread) && <ThreadView />}
+                {narrow && !phoneThread && (
+                  <button
+                    title={t('New message')}
+                    onClick={() => useStore.getState().compose({ mode: 'new' })}
+                    className="absolute bottom-5 right-5 z-20 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-accent-fg"
+                    style={{ boxShadow: 'var(--shadow)' }}
+                  >
+                    <PenSquare size={22} />
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+          <Suspense fallback={<div className="flex flex-1 items-center justify-center text-muted"><Spinner /></div>}>
+            {view === 'settings' && <SettingsView />}
+            {view === 'calendar' && <CalendarView />}
+            {view === 'contacts' && <ContactsView />}
+          </Suspense>
+          {view === 'ask' && <AskView />}
+        </ViewErrorBoundary>
       </main>
       {floatingComposer && <Composer key={composer.key} request={{ ...composer, inline: false }} />}
       <SnoozePicker />

@@ -269,6 +269,11 @@ const dict: Dictionary = {
     'None': 'Brak',
 
     // calendars
+    'General': 'Ogólne',
+    'Mail': 'Poczta',
+    'Calendar & AI': 'Kalendarz i AI',
+    'System': 'System',
+    'Filter settings…': 'Filtruj ustawienia…',
     'Calendar reminders': 'Przypomnienia kalendarza',
     'Applies to new events and synced events that have no reminder of their own (excluding all-day events and read-only ICS feeds).':
       'Dotyczy nowych wydarzeń oraz zsynchronizowanych wydarzeń bez własnego przypomnienia (z wyjątkiem całodniowych i subskrypcji ICS tylko do odczytu).',

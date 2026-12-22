@@ -1,9 +1,10 @@
 import {
-  Bell, Bot, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
+  Bell, Bot, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
 } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import type { Account, AgentAccess, AppSettings, ColorPalette, Rule, RuleAction, RuleCondition, Signature, Template } from '../../../shared/types'
 import { dateLocale, getLang, LANGUAGES, t, tp } from '../../../shared/i18n'
+import logo from '../assets/logo.svg'
 import { api, errorText } from '../lib/api'
 import { copyText, fullDate } from '../lib/format'
 import { useNarrow } from '../lib/narrow'
@@ -14,21 +15,49 @@ import { APP_VERSION } from '../../../shared/version'
 
 type Tab = 'accounts' | 'server' | 'general' | 'inbox' | 'notifications' | 'signatures' | 'templates' | 'rules' | 'ai' | 'agents' | 'calendars' | 'shortcuts' | 'about'
 
-const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
-  { id: 'accounts', label: t('Accounts'), icon: <Mail size={15} /> },
-  { id: 'general', label: t('Appearance & general'), icon: <Palette size={15} /> },
-  { id: 'inbox', label: t('Inbox & Gatekeeper'), icon: <Inbox size={15} /> },
-  { id: 'notifications', label: t('Notifications'), icon: <Bell size={15} /> },
-  { id: 'signatures', label: t('Signatures'), icon: <PenLine size={15} /> },
-  { id: 'templates', label: t('Templates'), icon: <FileText size={15} /> },
-  { id: 'rules', label: t('Rules'), icon: <Workflow size={15} /> },
-  { id: 'ai', label: 'AI', icon: <Sparkles size={15} /> },
-  { id: 'agents', label: t('AI agents & CLI'), icon: <Bot size={15} /> },
-  { id: 'calendars', label: t('Calendars'), icon: <CalendarDays size={15} /> },
-  { id: 'server', label: t('Home server'), icon: <Server size={15} /> },
-  { id: 'shortcuts', label: t('Keyboard shortcuts'), icon: <Keyboard size={15} /> },
-  { id: 'about', label: t('About'), icon: <Info size={15} /> },
+interface TabItem {
+  id: Tab
+  label: string
+  icon: ReactNode
+}
+
+const TAB_GROUPS: { title: string; items: TabItem[] }[] = [
+  {
+    title: t('General'),
+    items: [
+      { id: 'general', label: t('Appearance & general'), icon: <Palette size={15} /> },
+      { id: 'notifications', label: t('Notifications'), icon: <Bell size={15} /> },
+      { id: 'shortcuts', label: t('Keyboard shortcuts'), icon: <Keyboard size={15} /> },
+    ],
+  },
+  {
+    title: t('Mail'),
+    items: [
+      { id: 'accounts', label: t('Accounts'), icon: <Mail size={15} /> },
+      { id: 'inbox', label: t('Inbox & Gatekeeper'), icon: <Inbox size={15} /> },
+      { id: 'signatures', label: t('Signatures'), icon: <PenLine size={15} /> },
+      { id: 'templates', label: t('Templates'), icon: <FileText size={15} /> },
+      { id: 'rules', label: t('Rules'), icon: <Workflow size={15} /> },
+    ],
+  },
+  {
+    title: t('Calendar & AI'),
+    items: [
+      { id: 'calendars', label: t('Calendars'), icon: <CalendarDays size={15} /> },
+      { id: 'ai', label: 'AI', icon: <Sparkles size={15} /> },
+      { id: 'agents', label: t('AI agents & CLI'), icon: <Bot size={15} /> },
+    ],
+  },
+  {
+    title: t('System'),
+    items: [
+      { id: 'server', label: t('Home server'), icon: <Server size={15} /> },
+      { id: 'about', label: t('About'), icon: <Info size={15} /> },
+    ],
+  },
 ]
+
+const ALL_TABS = TAB_GROUPS.flatMap((g) => g.items)
 
 /** Puts JSX (e.g. <code>) into the {slots} of an already translated text, so the translation decides the word order. */
 function rich(text: string, slots: Record<string, ReactNode>): ReactNode {
@@ -38,9 +67,9 @@ function rich(text: string, slots: Record<string, ReactNode>): ReactNode {
 function Section({ title, children, hint }: { title: string; children: ReactNode; hint?: ReactNode }) {
   return (
     <div className="mb-6">
-      <div className="mb-1 text-[14px] font-semibold">{title}</div>
-      {hint && <div className="mb-2 text-[12.5px] text-muted">{hint}</div>}
-      <div className="rounded-xl border border-line bg-surface px-4 py-2">{children}</div>
+      <div className="mb-1 px-0.5 text-[13.5px] font-semibold text-fg">{title}</div>
+      {hint && <div className="mb-2.5 px-0.5 text-[12.5px] leading-relaxed text-muted">{hint}</div>}
+      <div className="rounded-2xl border border-line bg-surface px-5 py-3">{children}</div>
     </div>
   )
 }
@@ -964,8 +993,14 @@ function AboutTab() {
   useEffect(() => void window.octo.dataDir().then(setDir), [])
   return (
     <Section title={`Kito ${APP_VERSION}`}>
-      <div className="py-1 text-[13px]">{t('A free email client with Smart Inbox, Gatekeeper, AI, a calendar and access for AI agents.')}</div>
-      <div className="py-1 text-[12.5px] text-muted">
+      <div className="flex items-center gap-3.5 py-2">
+        <img src={logo} alt="Kito" className="h-12 w-12 shrink-0 rounded-2xl" draggable={false} />
+        <div className="min-w-0">
+          <div className="text-[15px] font-semibold">Kito {APP_VERSION}</div>
+          <div className="mt-0.5 text-[13px] text-muted">{t('A free email client with Smart Inbox, Gatekeeper, AI, a calendar and access for AI agents.')}</div>
+        </div>
+      </div>
+      <div className="border-t border-line py-2 text-[12.5px] text-muted">
         {t('Open source (MIT license):')}{' '}
         <button className="text-accent hover:underline" onClick={() => void window.octo.openExternal('https://github.com/ca669/kito')}>github.com/ca669/kito</button>
         {' · '}
@@ -979,29 +1014,83 @@ function AboutTab() {
 export default function SettingsView() {
   const narrow = useNarrow()
   // on a phone the tab list and the tab content are two screens
-  const [picked, setTab] = useState<Tab | null>(narrow ? null : 'accounts')
-  const tab = picked ?? (narrow ? null : 'accounts')
+  const [picked, setTab] = useState<Tab | null>(narrow ? null : 'general')
+  const [filter, setFilter] = useState('')
+  const tab = picked ?? (narrow ? null : 'general')
   const setView = useStore((s) => s.setView)
+  const q = filter.trim().toLowerCase()
+  const activeMeta = ALL_TABS.find((x) => x.id === tab)
+
   return (
     <div className="flex h-full min-w-0 flex-1 bg-bg">
-      <div className={cx('w-[230px] shrink-0 overflow-y-auto border-r border-line bg-surface p-2', narrow && (tab ? 'hidden' : 'w-full border-r-0'))}>
-        <div className="flex items-center justify-between px-2 pb-2 pt-1">
-          <div className="text-[15px] font-semibold">{t('Settings')}</div>
+      <div className={cx('flex w-[244px] shrink-0 flex-col border-r border-line bg-panel', narrow && (tab ? 'hidden' : 'w-full border-r-0'))}>
+        <div className="flex items-center justify-between px-3.5 pb-2 pt-3">
+          <div className="text-[15px] font-semibold tracking-tight">{t('Settings')}</div>
           <IconButton title={t('Close')} onClick={() => setView('mail')}><X size={15} /></IconButton>
         </div>
-        {TABS.map((x) => (
-          <button key={x.id} onClick={() => setTab(x.id)} className={cx('flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] max-md:h-11 max-md:text-[15px]', tab === x.id ? 'bg-accent-soft font-medium text-accent' : 'hover:bg-hover')}>
-            <span className="text-muted">{x.icon}</span> {x.label}
-          </button>
-        ))}
+        <div className="px-2.5 pb-2">
+          <div className="relative flex items-center">
+            <Search size={13.5} className="pointer-events-none absolute left-2.5 text-faint" />
+            <input
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder={t('Filter settings…')}
+              className="h-8 w-full rounded-lg border border-line bg-surface pl-8 pr-7 text-[12.5px] text-fg placeholder:text-faint focus:border-accent focus:outline-none"
+            />
+            {filter && (
+              <button
+                type="button"
+                onClick={() => setFilter('')}
+                className="absolute right-1.5 flex h-5 w-5 items-center justify-center rounded text-faint hover:text-fg"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
+        </div>
+        <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+          {TAB_GROUPS.map((group, gi) => {
+            const items = q ? group.items.filter((x) => x.label.toLowerCase().includes(q) || group.title.toLowerCase().includes(q)) : group.items
+            if (!items.length) return null
+            return (
+              <div key={group.title} className={gi === 0 ? 'mt-1' : 'mt-4'}>
+                <div className="px-2.5 pb-1 text-[11.5px] font-medium text-faint">{group.title}</div>
+                <div className="flex flex-col gap-0.5">
+                  {items.map((x) => {
+                    const active = tab === x.id
+                    return (
+                      <button
+                        key={x.id}
+                        onClick={() => setTab(x.id)}
+                        className={cx(
+                          'flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors max-md:h-11 max-md:text-[15px]',
+                          active ? 'bg-accent-soft font-medium text-accent' : 'text-fg hover:bg-hover',
+                        )}
+                      >
+                        <span className={cx('flex w-4 justify-center', active ? 'text-accent' : 'text-muted')}>{x.icon}</span>
+                        <span className="truncate">{x.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+        </nav>
       </div>
-      <div className={cx('min-w-0 flex-1 overflow-y-auto px-8 py-6 max-md:px-3 max-md:py-3', narrow && !tab && 'hidden')}>
+      <div className={cx('min-w-0 flex-1 overflow-y-auto px-10 py-7 max-md:px-3 max-md:py-3', narrow && !tab && 'hidden')}>
         {narrow && (
           <button className="mb-2 flex h-9 items-center gap-1 text-[14px] text-accent" onClick={() => setTab(null)}>
             <ChevronLeft size={18} /> {t('Settings')}
           </button>
         )}
-        <div className="mx-auto max-w-[760px]">
+        <div className="mx-auto max-w-[720px]">
+          {activeMeta && (
+            <div className="mb-6 flex items-center gap-2.5 border-b border-line pb-4">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">{activeMeta.icon}</span>
+              <h1 className="text-[19px] font-semibold tracking-tight text-fg">{activeMeta.label}</h1>
+            </div>
+          )}
           {tab === 'accounts' && <AccountsTab />}
           {tab === 'general' && <GeneralTab />}
           {tab === 'inbox' && <InboxTab />}
@@ -1016,7 +1105,7 @@ export default function SettingsView() {
           {tab === 'shortcuts' && (
             <Section title={t('Keyboard shortcuts')}>
               {SHORTCUTS.map(([k, d]) => (
-                <div key={k} className="flex items-center gap-3 border-b border-line py-1.5 last:border-0">
+                <div key={k} className="flex items-center gap-3 border-b border-line py-2 last:border-0">
                   <span className="w-64 shrink-0"><span className="kbd">{k}</span></span>
                   <span className="text-[13px]">{d}</span>
                 </div>
