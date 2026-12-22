@@ -1,6 +1,6 @@
 import {
   AlarmClock, Archive, Ban, Bell, BookmarkPlus, CalendarDays, ChevronDown, ChevronRight, Clock, Contact, FileEdit, Folder as FolderIcon,
-  Inbox, Newspaper, PenSquare, Pin, RefreshCw, Search, Send, Settings, ShieldQuestion, Sparkles, Trash2, TriangleAlert, Users, Coffee,
+  Inbox, Newspaper, Pin, RefreshCw, Search, Send, Settings, ShieldQuestion, Sparkles, Trash2, TriangleAlert, Users, Coffee,
 } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import type { Folder, MailboxRef } from '../../../shared/types'
@@ -137,7 +137,7 @@ function AccountFolders({ accountId, folders }: { accountId: number; folders: Fo
 }
 
 export default function Sidebar() {
-  const { accounts, folders, counts, smartFolders, settings, sync, view, setView, compose, toast, server } = useStore()
+  const { accounts, folders, counts, smartFolders, settings, sync, view, setView, toast, server } = useStore()
   const [openAcc, setOpenAcc] = useState<Record<number, boolean>>({})
   const syncing = Object.values(sync).some((s) => s.state === 'syncing' || s.state === 'connecting')
   const errors = Object.values(sync).filter((s) => s.state === 'error')
@@ -151,14 +151,6 @@ export default function Sidebar() {
         <IconButton title={t('Sync now')} onClick={() => void api.syncNow().catch(() => undefined)}>
           {syncing ? <Spinner /> : <RefreshCw size={15} />}
         </IconButton>
-      </div>
-      <div className="px-3 pb-2">
-        <button
-          onClick={() => compose({ mode: 'new' })}
-          className="flex h-9 w-full items-center justify-center gap-2 rounded-xl bg-accent text-[13.5px] font-medium text-accent-fg shadow-sm hover:brightness-110"
-        >
-          <PenSquare size={15} /> {t('New message')}
-        </button>
       </div>
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">

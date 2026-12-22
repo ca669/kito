@@ -21,6 +21,7 @@ export interface Toast {
 export interface ComposerRequest {
   key: number
   mode: 'new' | 'reply' | 'replyall' | 'forward' | 'edit'
+  accountId?: number
   messageId?: number
   draftId?: number
   threadId?: number

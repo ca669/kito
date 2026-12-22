@@ -226,7 +226,7 @@ export default function Composer({ request }: { request: ComposerRequest }) {
         else if (existing) d = existing
         else if (request.mode === 'reply' || request.mode === 'replyall') d = await api.saveDraft({ reply_to_message_id: request.messageId, reply_all: request.mode === 'replyall', html: pre?.html })
         else if (request.mode === 'forward') d = await api.saveDraft({ forward_of_message_id: request.messageId })
-        else d = await api.saveDraft({ to: pre?.to, subject: pre?.subject, html: pre?.html })
+        else d = await api.saveDraft({ account_id: request.accountId, to: pre?.to, subject: pre?.subject, html: pre?.html })
         if (cancelled) return
         setDraft(d)
         useStore.getState().setComposerDraft(d.id)

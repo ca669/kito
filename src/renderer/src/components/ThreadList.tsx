@@ -1,7 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   AlarmClock, Archive, Bell, BellOff, Check, ChevronDown, ChevronRight, Circle, Clock, Coffee, Flag, FolderInput, Inbox, MailOpen, Mail, Newspaper,
-  Paperclip, Pin, PinOff, RefreshCw, ShieldCheck, ShieldX, Star, Trash2, TriangleAlert, Users, X,
+  Paperclip, PenLine, Pin, PinOff, RefreshCw, Search, ShieldCheck, ShieldX, Star, Trash2, TriangleAlert, Users, X,
 } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { Category, ThreadSummary } from '../../../shared/types'
@@ -62,29 +62,42 @@ function buildRows(threads: ThreadSummary[], smart: boolean, groupCats: Set<Cate
   return rows
 }
 
-function useMailboxTitle(): string {
-  const { mailbox, folders, smartFolders, accounts, accountFilter } = useStore()
+function useMailboxHeader(): { title: string; subtitle?: string; accountId?: number } {
+  const { mailbox, folders, smartFolders, accounts, accountFilter, settings } = useStore()
   const acc = accounts.find((a) => a.id === accountFilter)
-  const suffix = acc ? ` · ${acc.email}` : ''
   switch (mailbox.kind) {
-    case 'smart': return t('Smart Inbox') + suffix
-    case 'category': return CAT_META[mailbox.category].label
-    case 'unified': return ({ inbox: t('Inbox'), sent: t('Sent'), drafts: t('Drafts (server)'), archive: t('Archive'), trash: t('Trash'), junk: t('Spam'), all: t('All mail') } as Record<string, string>)[mailbox.role] || mailbox.role
+    case 'smart':
+      return {
+        title: acc ? (acc.label?.trim() || acc.email) : (settings?.smartInbox === false ? t('Inbox') : t('Smart Inbox')),
+        subtitle: acc ? (settings?.smartInbox === false ? t('Inbox') : t('Smart Inbox')) : t('All accounts'),
+        accountId: acc?.id,
+      }
+    case 'category':
+      return { title: CAT_META[mailbox.category].label, subtitle: t('Smart Inbox'), accountId: acc?.id }
+    case 'unified': {
+      const label = ({ inbox: t('Inbox'), sent: t('Sent'), drafts: t('Drafts (server)'), archive: t('Archive'), trash: t('Trash'), junk: t('Spam'), all: t('All mail') } as Record<string, string>)[mailbox.role] || mailbox.role
+      return { title: label, subtitle: t('All accounts'), accountId: acc?.id }
+    }
     case 'folder': {
       const f = folders.find((x) => x.id === mailbox.folderId)
       const a = accounts.find((x) => x.id === f?.account_id)
-      return f ? `${f.name} · ${a?.email || ''}` : t('Folder')
+      const accTitle = a?.label?.trim() || a?.email || t('Folder')
+      return {
+        title: accTitle,
+        subtitle: f ? f.name : undefined,
+        accountId: a?.id,
+      }
     }
-    case 'pinned': return t('Pinned')
-    case 'snoozed': return t('Snoozed')
-    case 'setaside': return t('Set Aside')
-    case 'reminders': return t('Reminders')
-    case 'newsenders': return t('New senders')
-    case 'blocked': return t('Blocked senders')
-    case 'scheduled': return t('Scheduled to send')
-    case 'local-drafts': return t('Drafts')
-    case 'search': return t('Results: {query}', { query: mailbox.query })
-    case 'smartfolder': return smartFolders.find((s) => s.id === mailbox.id)?.name || t('Smart folder')
+    case 'pinned': return { title: t('Pinned'), accountId: acc?.id }
+    case 'snoozed': return { title: t('Snoozed'), accountId: acc?.id }
+    case 'setaside': return { title: t('Set Aside'), accountId: acc?.id }
+    case 'reminders': return { title: t('Reminders'), accountId: acc?.id }
+    case 'newsenders': return { title: t('New senders'), accountId: acc?.id }
+    case 'blocked': return { title: t('Blocked senders'), accountId: acc?.id }
+    case 'scheduled': return { title: t('Scheduled to send'), accountId: acc?.id }
+    case 'local-drafts': return { title: t('Drafts'), accountId: acc?.id }
+    case 'search': return { title: mailbox.query, subtitle: t('Search'), accountId: acc?.id }
+    case 'smartfolder': return { title: smartFolders.find((s) => s.id === mailbox.id)?.name || t('Smart folder'), accountId: acc?.id }
   }
 }
 
@@ -124,8 +137,8 @@ const ThreadRow = memo(function ThreadRow({
       onContextMenu={(e) => onMenu(th, e)}
       onPointerEnter={() => isDragging && onDragEnter(rowIndex)}
       className={cx(
-        'group relative flex cursor-default gap-2 border-b border-line/60 pl-1.5 pr-3.5 transition-colors',
-        compact ? 'py-2' : 'py-2.5',
+        'group relative flex cursor-default gap-2.5 pl-1.5 pr-4 transition-colors',
+        compact ? 'py-2' : 'py-3',
         nested && 'pl-5',
         rowBg,
       )}
@@ -207,17 +220,23 @@ const ThreadRow = memo(function ThreadRow({
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className={cx('truncate text-[13.5px]', th.unread ? 'font-semibold text-fg' : 'text-fg/85')}>{names}</span>
-          {th.message_count > 1 && <span className="text-[11.5px] text-faint">{th.message_count}</span>}
+          <span className={cx('truncate text-[13.5px]', th.unread ? 'font-semibold text-fg' : 'font-medium text-fg/85')}>{names}</span>
           {th.has_draft && <span className="text-[11.5px] font-medium text-danger">{t('Draft')}</span>}
           <span className="flex-1" />
-          {th.has_attachments && <Paperclip size={12.5} className="text-faint" />}
           {th.pinned && <Pin size={12.5} className="fill-current text-pin" />}
           {th.muted && <BellOff size={12.5} className="text-faint" />}
           <span className={cx('shrink-0 text-[12px] tabular-nums', th.unread ? 'font-medium text-accent' : 'text-muted')}>{listDate(th.last_date)}</span>
         </div>
-        <div className={cx('truncate text-[13px]', th.unread ? 'font-medium text-fg' : 'text-fg/80')}>{th.subject}</div>
-        {!compact && <div className="line-clamp-1 text-[12.5px] text-muted">{th.snippet || ' '}</div>}
+        <div className="flex items-center gap-1.5">
+          <span className={cx('min-w-0 flex-1 truncate text-[13px]', th.unread ? 'font-medium text-fg' : 'text-fg/80')}>{th.subject}</span>
+          {th.has_attachments && <Paperclip size={13} className="shrink-0 text-muted" />}
+          {th.message_count > 1 && (
+            <span className="shrink-0 rounded bg-surface-2 px-1.5 py-[1px] text-[11px] font-medium tabular-nums text-muted">
+              {th.message_count}
+            </span>
+          )}
+        </div>
+        {!compact && <div className="mt-0.5 line-clamp-1 text-[12.5px] text-muted">{th.snippet || ' '}</div>}
         {(th.snoozed_until || th.reminder_at || th.is_new_sender || th.labels.length > 0 || th.resurfaced_at) && (
           <div className="mt-1 flex flex-wrap gap-1">
             {th.snoozed_until && <Chip icon={<Clock size={11} />}>{new Date(th.snoozed_until).getFullYear() > 9000 ? t('someday') : listDate(th.snoozed_until)}</Chip>}
@@ -279,7 +298,7 @@ function GroupRow({ category, threads, expanded, onToggle }: { category: Categor
 export default function ThreadList() {
   const s = useStore()
   const { threads, loading, hasMore, selected, checked, mailbox, settings, counts, loadMore, select, toggleCheck, act, clearChecks, refreshList } = s
-  const title = useMailboxTitle()
+  const header = useMailboxHeader()
   const parentRef = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState<Set<Category>>(new Set())
   const [menu, setMenu] = useState<{ x: number; y: number; t: ThreadSummary } | null>(null)
@@ -303,7 +322,7 @@ export default function ThreadList() {
   const virt = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: (i) => (rows[i].kind === 'header' ? 30 : rows[i].kind === 'banner' ? 52 : compact ? 58 : 78),
+    estimateSize: (i) => (rows[i].kind === 'header' ? 34 : rows[i].kind === 'banner' ? 52 : compact ? 58 : 82),
     overscan: 12,
     getItemKey: (i) => rows[i].key,
   })
@@ -454,12 +473,22 @@ export default function ThreadList() {
 
   return (
     <section className="flex h-full w-[400px] shrink-0 flex-col border-r border-line bg-surface max-md:w-full max-md:shrink max-md:border-r-0">
-      <div className="flex h-12 items-center gap-2 border-b border-line px-3.5">
+      <div className="flex h-14 items-center gap-1.5 px-4">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold">{title}</div>
+          <div className="truncate text-[15px] font-semibold leading-tight text-fg">{header.title}</div>
+          {header.subtitle && <div className="truncate text-[12px] leading-tight text-muted">{header.subtitle}</div>}
         </div>
-        {loading && <Spinner className="text-muted" />}
-        <IconButton title={t('Refresh')} onClick={() => void refreshList(true)}><RefreshCw size={15} /></IconButton>
+        {loading ? (
+          <Spinner className="mx-1.5 text-muted" />
+        ) : (
+          <IconButton title={t('Refresh')} onClick={() => void refreshList(true)}><RefreshCw size={15} /></IconButton>
+        )}
+        <IconButton title={t('Search')} onClick={() => document.getElementById('octo-search')?.focus()}>
+          <Search size={16} />
+        </IconButton>
+        <IconButton title={t('New message')} onClick={() => s.compose({ mode: 'new', accountId: header.accountId })}>
+          <PenLine size={16} />
+        </IconButton>
       </div>
       {checked.length > 0 && (
         <div className="flex items-center gap-1 border-b border-line bg-accent-soft px-2 py-1.5">
@@ -485,9 +514,9 @@ export default function ThreadList() {
               return (
                 <div key={vi.key} data-index={vi.index} ref={virt.measureElement} style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${vi.start}px)` }}>
                   {r.kind === 'header' && (
-                    <div className="flex h-[30px] items-end bg-surface px-4 pb-1 text-[11.5px] font-semibold uppercase tracking-wide text-faint">
+                    <div className="flex h-[34px] items-end bg-surface px-4 pb-1.5 text-[12.5px] font-medium text-muted">
                       {r.label}
-                      {r.count ? <span className="ml-1.5 font-normal">{r.count}</span> : null}
+                      {r.count ? <span className="ml-1.5 text-[11.5px] font-normal text-faint">{r.count}</span> : null}
                     </div>
                   )}
                   {r.kind === 'banner' && (

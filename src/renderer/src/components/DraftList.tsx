@@ -5,7 +5,7 @@ import { formatWhen } from '../../../shared/when'
 import { api, errorText } from '../lib/api'
 import { listDate } from '../lib/format'
 import { useStore } from '../lib/store'
-import { cx, Empty, Menu, type MenuItem } from './ui'
+import { cx, Empty, IconButton, Menu, type MenuItem } from './ui'
 import { NoDrafts, NoScheduled } from './illustrations'
 import { t } from '../../../shared/i18n'
 
@@ -134,8 +134,13 @@ export default function DraftList({ kind }: { kind: 'scheduled' | 'local-drafts'
 
   return (
     <section className="flex h-full w-[400px] shrink-0 flex-col border-r border-line bg-surface max-md:w-full max-md:shrink max-md:border-r-0">
-      <div className="flex h-12 items-center border-b border-line px-3.5 text-[15px] font-semibold">
-        {kind === 'scheduled' ? t('Scheduled to send') : t('Drafts')}
+      <div className="flex h-14 items-center gap-1.5 px-4">
+        <div className="min-w-0 flex-1 truncate text-[15px] font-semibold text-fg">
+          {kind === 'scheduled' ? t('Scheduled to send') : t('Drafts')}
+        </div>
+        <IconButton title={t('New message')} onClick={() => compose({ mode: 'new' })}>
+          <PenLine size={16} />
+        </IconButton>
       </div>
       <div ref={parentRef} className={cx('min-h-0 flex-1 overflow-y-auto', drag && 'select-none')}>
         {items.length === 0 ? (
