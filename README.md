@@ -113,9 +113,14 @@ kito skill list                               # check installed agent skills
 
 ## Install
 
-- **macOS (Apple Silicon & Intel)**: build a `.dmg` / `.zip` from source (`npm run dist:mac`). Local builds are automatically ad-hoc signed with `dev.kito.mail` so macOS notifications work out of the box.
-- **Windows**: build the NSIS installer (`npm run dist`).
-- **Linux**: build AppImage / `.deb` (`npm run dist:linux`).
+Download the latest prebuilt installer for **macOS**, **Windows**, **Linux**, or the **Home Server** from the [GitHub Releases](https://github.com/ca669/kito/releases/latest) page:
+
+- **macOS (Apple Silicon)**: download `Kito-*-arm64.dmg` and drag `Kito.app` into `/Applications`. Local and release builds are ad-hoc signed (`dev.kito.mail`) so native macOS notifications work out of the box. Because there is no paid Apple Developer notarization yet, run once if Gatekeeper blocks the first launch:
+  ```bash
+  xattr -cr /Applications/Kito.app
+  ```
+- **Windows (x64)**: download and run `Kito-Setup-*.exe`.
+- **Linux (x64)**: download `Kito-*.AppImage` or `Kito-*.deb`.
 - **Docker (Home Server)**:
   ```bash
   docker compose -f deploy/docker-compose.yml up -d --build

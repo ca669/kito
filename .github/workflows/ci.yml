@@ -57,8 +57,8 @@ jobs:
       - name: Mail engine and home server tests
         run: node scripts/run-tests.mjs
 
-      - name: Calendar tests
-        run: node --test tests/calendar.test.mjs
+      - name: Calendar and OpenPGP tests
+        run: node --test tests/calendar.test.mjs tests/pgp.test.mjs
 
       - name: CLI smoke test on clean profile
         shell: bash

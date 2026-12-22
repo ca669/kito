@@ -1,0 +1,107 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-mac:
+    name: Build macOS (arm64)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kito-mac
+          path: |
+            dist/Kito-*-arm64.dmg
+            dist/Kito-*-arm64.zip
+
+  build-win:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kito-win
+          path: dist/Kito-Setup-*.exe
+
+  build-linux:
+    name: Build Linux (x64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kito-linux
+          path: |
+            dist/Kito-*.AppImage
+            dist/Kito-*.deb
+
+  build-server:
+    name: Build Home Server archive
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:server
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kito-server
+          path: dist/*-server-*.tar.gz
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-mac, build-win, build-linux, build-server]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          body: |
+            ### Downloads
+            - **macOS (Apple Silicon):** `Kito-*-arm64.dmg` (or `.zip`)
+            - **Windows (x64):** `Kito-Setup-*.exe`
+            - **Linux (x64):** `Kito-*.AppImage` or `Kito-*.deb`
+            - **Home Server (Linux / Raspberry Pi):** `*-server-*.tar.gz`
+
+            > **macOS note:** Kito is ad-hoc signed (`dev.kito.mail`) without a paid Apple Developer certificate yet. If macOS says the app is damaged or from an unidentified developer, run once after dragging `Kito.app` to `/Applications`:
+            > ```bash
+            > xattr -cr /Applications/Kito.app
+            > ```
+          files: artifacts/*
