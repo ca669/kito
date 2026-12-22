@@ -159,4 +159,4 @@ node --test tests/pgp.test.mjs
 
 ## License
 
-[MIT](LICENSE). Kito started as a fork of [Octopus Mail](https://github.com/CFGPeter/octopus-mail) by Krabi and is independently developed and maintained.
+[MIT](LICENSE). Kito started as a fork of [Octopus Mail](https://github.com/CFGPeter/octopus-mail) and is independently developed and maintained.

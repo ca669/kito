@@ -4,7 +4,7 @@
   "version": "0.4.0",
   "description": "Free, local-first desktop mail client with Smart Inbox, AI, calendar and an agent CLI",
   "author": {
-    "name": "Pascal Misler",
+    "name": "ca669",
     "url": "https://github.com/ca669"
   },
   "license": "MIT",
@@ -176,7 +176,7 @@
       "artifactName": "Kito-${version}-${arch}.${ext}"
     },
     "linux": {
-      "maintainer": "Pascal Misler <ca669@users.noreply.github.com>",
+      "maintainer": "ca669 <ca669@users.noreply.github.com>",
       "target": [
         "AppImage",
         "deb"
@@ -201,6 +201,6 @@
       "afterInstall": "resources/linux/after-install.tpl",
       "afterRemove": "resources/linux/after-remove.tpl"
     },
-    "copyright": "Copyright © 2026 Krabi"
+    "copyright": "Copyright © 2026 ca669"
   }
 }
