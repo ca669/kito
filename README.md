@@ -6,7 +6,7 @@
 
 ### A fast, local-first desktop mail client with Smart Inbox, OpenPGP, task integrations, AI, calendar, and your own home server.
 
-[![Version](https://img.shields.io/badge/version-0.4.4-2563eb?style=flat-square)](package.json)
+[![Version](https://img.shields.io/badge/version-0.5.0-2563eb?style=flat-square)](package.json)
 [![MIT license](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](LICENSE)
 [![macOS · Windows · Linux](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-18181b?style=flat-square)](#install)
 [![Languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Deutsch%20%C2%B7%20Polski-27272a?style=flat-square)](#features)
@@ -33,6 +33,9 @@ Kito speaks **English, German, and Polish** (follows your OS language automatica
 - **Drag-to-Action Quick Strip**: hover any message or draft and click or drag vertically across multiple rows to archive, mark read/unread, or delete in a single sweep (with full `Cmd/Ctrl+Z` undo).
 - **Gatekeeper**: screen first-time senders before they land in your inbox — accept or block individual addresses or entire domains.
 - **Workflows**: Done, Pin, natural-language **Snooze**, **Set Aside**, **Remind me if nobody replies**, Mute, one-click RFC 8058 **Unsubscribe**, **Undo**, and configurable **Undo Send**.
+- **Subscriptions & Unsubscribe Hub**: dedicated overview of all your newsletters and mailing lists with read-rate indicators, 1-click RFC 8058 unsubscribe, bulk archive-by-sender (with Undo), and block controls.
+- **Private Thread Notes & Quick Filters**: attach private local notes to any conversation (`N`, searchable via `has:note` and `note:<text>`), filter any mailbox with one-click pills (*Unread*, *Attachments*, *Pinned*, *Notes*), and press **`?`** anytime for the keyboard shortcuts cheat sheet.
+- **Inline Attachment Quick-Preview**: inspect images (with zoom), PDFs, and text/JSON/code attachments directly inside Kito without launching external apps.
 - **Per-account visual identity**: custom mailbox names in the sidebar, 10 curated account colors (+ optional RGB picker), account color rings around avatars, and locally cached sender brand logos (BIMI + favicons, with a privacy toggle).
 - **Fast inline search & Smart Folders**: toggle search right in the mailbox header (`Cmd/Ctrl+F` or `/`) with Gmail-style operators (`from:`, `has:attachment`, `newer_than:7d`, `in:`, `filename:`), and save frequent searches as smart folders.
 - **Privacy by default**: remote images and tracking pixels are blocked automatically; passwords, OAuth tokens, integration tokens, and private PGP keys live in your OS secret store (macOS Keychain, Windows Credential Manager, GNOME Keyring / KWallet).
@@ -43,7 +46,7 @@ Kito speaks **English, German, and Polish** (follows your OS language automatica
 <img src="docs/screenshots/composer.png" alt="Kito composer dialog with live signature preview and OpenPGP lock" width="960" />
 </div>
 
-- **Dialog or inline composer**: opens in a clean dialog by default (toggleable to inline below the thread), with live rendered **signature preview**, **templates with placeholders**, sender aliases, **send later**, and server-synced drafts.
+- **Dialog or inline composer**: opens in a clean dialog by default (toggleable to inline below the thread), with live rendered **signature preview**, **templates with placeholders**, sender aliases, **send later**, **multilingual Pre-Send Attachment Guard** (EN/DE/PL), and server-synced drafts.
 - **Built-in OpenPGP** *(via `openpgp.js`, no external GPG required)*:
   - Generate modern **Curve25519** key pairs locally or import existing ASCII-armored public/private keys under *Settings → OpenPGP*.
   - Sign or encrypt & sign outgoing messages directly from the lock icon in the composer footer (automatically encrypts to your own key as well so sent messages stay readable).
@@ -74,6 +77,14 @@ Kito speaks **English, German, and Polish** (follows your OS language automatica
 - **Configurable event reminders & system notifications**: choose your default reminder lead time (*Off*, *At time of event*, *5 / 10 / 15 / 30 min*, *1 hour*) globally in *Settings → Calendars* or per event.
 - **Menu bar next-meeting & 1-click Join**: the system tray / macOS menu bar shows your next upcoming event, displays a subtle countdown shortly before start, and lets you open video meeting links with one click.
 
+### Subscriptions & Unsubscribe Hub
+
+<div align="center">
+<img src="docs/screenshots/subscriptions.png" alt="Kito Subscriptions Hub with read-rate badges and 1-click unsubscribe" width="960" />
+</div>
+
+- Dedicated overview of all recurring newsletters and mailing lists across your accounts, with **read-rate indicators**, **RFC 8058 1-click unsubscribe**, **bulk archive-by-sender** (with full Undo), and instant search & sorting.
+
 ### Themes, Customization & Native macOS Feel
 
 <div align="center">
@@ -84,7 +95,12 @@ Kito speaks **English, German, and Polish** (follows your OS language automatica
 - **Frameless macOS titlebar** (`hiddenInset`) with integrated traffic lights, native overlay scrollbars, `Cmd+,` settings shortcut, and grouped searchable settings.
 
 ### Local or Cloud AI
-- Works **100% locally with [Ollama](https://ollama.com)** or with **Claude** using your own API key.
+
+<div align="center">
+<img src="docs/screenshots/ai-opencode.png" alt="Kito AI settings with Ollama, OpenCode Inference API, and Claude" width="960" />
+</div>
+
+- Works **100% locally with [Ollama](https://ollama.com)**, with **[OpenCode](https://opencode.ai) Inference API** (`opencode.ai/inference/openai/v1`, live model discovery & streaming), or with **Claude** using your own API key.
 - Thread summaries, reply drafts in your persona/voice, rewrite / shorten / change tone, translate, quick replies, write from a prompt, and **Ask AI** across your entire mailbox with clickable message citations.
 
 ### Home Server *(optional)*

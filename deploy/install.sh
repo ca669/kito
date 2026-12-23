@@ -90,13 +90,14 @@ cp -r "$SRC/out" "$SRC/package.json" "$SRC/package-lock.json" "$APP/app.new/"
 rm -rf "$APP/app"
 mv "$APP/app.new" "$APP/app"
 
-cat >/usr/local/bin/octo <<SH
+cat >/usr/local/bin/kito <<SH
 #!/bin/sh
-# Octopus Mail CLI (serwer domowy). Te same konta co usługa octopus-mail.
+# Kito CLI (home server). Uses the same accounts as the systemd service.
 export OCTO_SECRETS=server
 exec "$NODE" "$APP/app/out/cli/kito.js" "\$@"
 SH
-chmod 755 /usr/local/bin/octo
+chmod 755 /usr/local/bin/kito
+ln -sf /usr/local/bin/kito /usr/local/bin/octo
 
 # --- usługa systemd ---
 sed -e "s|@USER@|$RUN_USER|g" -e "s|@HOME@|$RUN_HOME|g" -e "s|@NODE@|$NODE|g" -e "s|@APP@|$APP|g" -e "s|@PORT@|$PORT|g" \
@@ -113,20 +114,20 @@ curl -fsS "http://127.0.0.1:$PORT/api/info" >/dev/null 2>&1 || die "serwer nie o
 
 host="$(hostname)"
 ips="$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.' | head -n3 | sed "s|.*|http://&:$PORT|" | tr '\n' ' ')"
-code="$(runuser -u "$RUN_USER" -- env HOME="$RUN_HOME" /usr/local/bin/octo server pair --name "Pierwsze urządzenie" 2>/dev/null | grep -oE '[A-Z0-9]{4}-[A-Z0-9]{4}' | head -n1 || true)"
+code="$(runuser -u "$RUN_USER" -- env HOME="$RUN_HOME" /usr/local/bin/kito server pair --name "Pierwsze urządzenie" 2>/dev/null | grep -oE '[A-Z0-9]{4}-[A-Z0-9]{4}' | head -n1 || true)"
 
 cat <<TXT
 
-  Octopus Mail — serwer domowy działa (uruchamia się sam po restarcie).
+  Kito — serwer domowy działa (uruchamia się sam po restarcie).
 
   Adres:  http://$host.local:$PORT  ${ips}
-  Kod parowania (15 min):  ${code:-uruchom: octo server pair}
+  Kod parowania (15 min):  ${code:-uruchom: kito server pair}
 
-  Komputer:  Octopus Mail → Ustawienia → Serwer domowy → adres + kod
+  Komputer:  Kito → Ustawienia → Serwer domowy → adres + kod
   Telefon:   otwórz adres w przeglądarce, wpisz kod, potem „Dodaj do ekranu głównego”
 
-  Kolejny kod:   octo server pair
-  Urządzenia:    octo server devices
+  Kolejny kod:   kito server pair
+  Urządzenia:    kito server devices
   Log:           journalctl -u octopus-mail -f
   Aktualizacja:  rozpakuj nowe archiwum i uruchom ponownie sudo ./install.sh
 

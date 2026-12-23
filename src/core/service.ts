@@ -3,14 +3,15 @@
 // Settings → AI Agents: read < triage (drafts, actions) < send (sending, calendar writes).
 import fs from 'node:fs'
 import path from 'node:path'
+import { classifyAttachmentPreview } from '../shared/attachment-guard'
 import { t } from '../shared/i18n'
 import type {
-  AccountInput, AgentAccess, AppSettings, Category, DraftInput, EventInput, Folder, MailboxRef, Rule, SmartFolder,
+  AccountInput, AgentAccess, AppSettings, AttachmentPreview, Category, DraftInput, EventInput, Folder, MailboxRef, Rule, SmartFolder,
 } from '../shared/types'
 import * as accounts from './accounts'
 import * as A from './actions'
 import * as ai from './ai/features'
-import { claudeModels, hasClaudeKey, ollamaModels, setClaudeKey } from './ai/provider'
+import { claudeModels, hasClaudeKey, hasOpencodeKey, ollamaModels, opencodeModels, setClaudeKey, setOpencodeKey } from './ai/provider'
 import * as cal from './calendar'
 import { syncAllContacts } from './contacts-sync'
 import { all, get, inList, insert, now, run, update } from './db'
@@ -204,6 +205,49 @@ export function createService(actor: ServiceActor) {
       need('read', acc)
       return sync.get(acc[0]).downloadAttachment(attId)
     },
+    async getAttachmentPreview(attId: number): Promise<AttachmentPreview> {
+      const a = get<{ id: number; message_id: number; filename: string | null; mime: string | null; size: number | null; path: string | null }>(
+        'SELECT id, message_id, filename, mime, size, path FROM attachments WHERE id = ?',
+        attId,
+      )
+      if (!a) {
+        throw new Error(t('Attachment does not exist'))
+      }
+      const acc = accountsOfMessages([a.message_id])
+      need('read', acc)
+      const filename = a.filename || 'file'
+      const mime = a.mime || 'application/octet-stream'
+      const size = a.size || 0
+      const kind = classifyAttachmentPreview(filename, mime)
+      if (kind === 'unsupported') {
+        return { id: a.id, filename, mime, size, kind }
+      }
+      const filePath = a.path && fs.existsSync(a.path) ? a.path : await sync.get(acc[0]).downloadAttachment(attId)
+      const stat = await fs.promises.stat(filePath)
+      const MAX_PREVIEW_BYTES = 15 * 1024 * 1024
+      if (stat.size > MAX_PREVIEW_BYTES) {
+        return { id: a.id, filename, mime, size: stat.size, kind: 'unsupported' }
+      }
+      const buf = await fs.promises.readFile(filePath)
+      if (kind === 'text') {
+        const MAX_TEXT = 512 * 1024
+        const truncated = buf.byteLength > MAX_TEXT
+        const text = (truncated ? buf.subarray(0, MAX_TEXT) : buf).toString('utf8')
+        return { id: a.id, filename, mime, size: stat.size, kind, text, truncated }
+      }
+      return {
+        id: a.id,
+        filename,
+        mime,
+        size: stat.size,
+        kind,
+        dataBase64: buf.toString('base64'),
+      }
+    },
+    listSubscriptions(accountId?: number | null) {
+      const ok = readable()
+      return Q.listSubscriptions(accountId).filter((s) => !agent || s.account_ids.some((id) => ok.has(id)))
+    },
     async messageSource(messageId: number) {
       const acc = accountsOfMessages([messageId])
       need('read', acc)
@@ -245,6 +289,8 @@ export function createService(actor: ServiceActor) {
     prioritySender: (emails: string[], on: boolean) => (need('triage', 'any'), A.prioritySender(emails, on, actor)),
     sendersOfThreads: (ids: number[]) => A.sendersOfThreads(ids),
     unsubscribe: (ids: number[]) => (need('triage', threads(ids)), A.unsubscribe(ids, actor)),
+    setThreadNote: (threadId: number, note: string | null) => (need('triage', threads([threadId])), A.setThreadNote(threadId, note, actor)),
+    archiveFromSender: (email: string) => (need('triage', 'any'), A.archiveFromSender(email, actor)),
     undo: (token: string) => A.undo(token),
 
     // ---------- drafts & sending ----------
@@ -342,11 +388,22 @@ export function createService(actor: ServiceActor) {
     aiAsk: (q: string, onDelta?: (t: string) => void) => (need('read', 'any'), ai.askInbox(q, onDelta)),
     async aiStatus() {
       const s = getSettings().ai
-      return { provider: s.provider, ollamaModels: await ollamaModels(), claudeModels: claudeModels(), hasClaudeKey: hasClaudeKey() }
+      return {
+        provider: s.provider,
+        ollamaModels: await ollamaModels(),
+        claudeModels: claudeModels(),
+        hasClaudeKey: hasClaudeKey(),
+        opencodeModels: await opencodeModels(),
+        hasOpencodeKey: hasOpencodeKey(),
+      }
     },
     setClaudeKey: (key: string | null) => {
       if (agent) throw new AccessError(t('Only in the app.'))
       setClaudeKey(key)
+    },
+    setOpencodeKey: (key: string | null) => {
+      if (agent) throw new AccessError(t('Only in the app.'))
+      setOpencodeKey(key)
     },
 
     // ---------- calendar ----------

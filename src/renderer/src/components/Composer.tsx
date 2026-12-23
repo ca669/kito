@@ -7,13 +7,14 @@ import {
   Send, Signature, Sparkles, Strikethrough, Trash2, Underline as UnderlineIcon, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { detectForgottenAttachment } from '../../../shared/attachment-guard'
 import type { Address, Contact, DraftAttachment, DraftView, Signature as SignatureModel, Template } from '../../../shared/types'
 import { availablePresets, formatWhen, parseWhen, presetLabel, presetTime } from '../../../shared/when'
 import { api, errorText, stream } from '../lib/api'
 import { displayName, fileSize, mdToHtml, stripSignatureHtml } from '../lib/format'
 import { isNarrow } from '../lib/narrow'
 import { type ComposerRequest, useStore } from '../lib/store'
-import { askText, Button, cx, IconButton, Menu, type MenuItem, Spinner } from './ui'
+import { askText, Button, cx, IconButton, Menu, type MenuItem, Modal, Spinner } from './ui'
 import { t } from '../../../shared/i18n'
 
 function addrLabel(a: Address) {
@@ -210,6 +211,7 @@ export default function Composer({ request, standalone = false }: { request: Com
   const [templates, setTemplates] = useState<Template[]>([])
   const [expanded, setExpanded] = useState(false)
   const [dragOver, setDragOver] = useState(false)
+  const [attachGuard, setAttachGuard] = useState<{ matched: string; sendAt?: number } | null>(null)
   const dirty = useRef(false)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const draftRef = useRef<DraftView | null>(null)
@@ -364,7 +366,7 @@ export default function Composer({ request, standalone = false }: { request: Com
     setAttachments((a) => [...a, ...added])
   }
 
-  const send = async (sendAt?: number) => {
+  const send = async (sendAt?: number, bypassAttachGuard = false) => {
     if (!draft) return
     const all = [...to, ...cc, ...bcc]
     if (!all.length) {
@@ -373,7 +375,13 @@ export default function Composer({ request, standalone = false }: { request: Com
     }
     if (!subject.trim() && !window.confirm(t('Send the message without a subject?'))) return
     const body = editor?.getText() || ''
-    if (/(w załącznik|załączam|w załączeniu|attach(ed|ment))/i.test(body) && !attachments.length && !window.confirm(t('You mention an attachment, but nothing is attached. Send anyway?'))) return
+    if (!bypassAttachGuard && settings?.attachmentGuard !== false) {
+      const hit = detectForgottenAttachment(subject, body, attachments.length)
+      if (hit) {
+        setAttachGuard({ matched: hit.matched, sendAt })
+        return
+      }
+    }
     setSending(true)
     try {
       if (saveTimer.current) clearTimeout(saveTimer.current)
@@ -754,6 +762,47 @@ export default function Composer({ request, standalone = false }: { request: Com
         anchor={menus?.which === 'tpl' ? menus : null}
         onClose={() => setMenus(null)}
       />
+      <Modal open={!!attachGuard} onClose={() => setAttachGuard(null)} title={t('Forgotten attachment?')} width={440}>
+        <div className="p-5">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warning/15 text-warning">
+              <Paperclip size={18} />
+            </div>
+            <div className="min-w-0 flex-1 text-[13.5px] leading-relaxed text-fg">
+              {t('You wrote “{phrase}”, but no file is attached to this message.', { phrase: attachGuard?.matched || '' })}
+            </div>
+          </div>
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setAttachGuard(null)}>
+              {t('Cancel')}
+            </Button>
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={() => {
+                const pendingSendAt = attachGuard?.sendAt
+                setAttachGuard(null)
+                void send(pendingSendAt, true)
+              }}
+            >
+              {t('Send anyway')}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={async () => {
+                setAttachGuard(null)
+                const picked = await window.octo.pickFiles()
+                if (picked.length) {
+                  setAttachments((prev) => [...prev, ...picked])
+                }
+              }}
+            >
+              <Paperclip size={13} /> {t('Attach file…')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 

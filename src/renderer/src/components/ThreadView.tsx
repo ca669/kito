@@ -1,16 +1,18 @@
 import {
   AlarmClock, Archive, ArrowLeft, BellOff, CalendarCheck, CalendarX, Check, CheckSquare, ChevronDown, Clock, Coffee, Download, Eye, FileText, FolderInput,
   Forward, Image as ImageIcon, Languages, Lock, Mail, MoreHorizontal, Paperclip, Pin, PinOff, Reply, ReplyAll, ShieldAlert, ShieldCheck, ShieldX, Sparkles,
-  Star, Trash2, TriangleAlert, Undo2, X, Code2, Inbox,
+  Star, StickyNote, Trash2, TriangleAlert, Undo2, X, Code2, Inbox,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PgpInspectResult } from '../../../core/pgp'
+import { classifyAttachmentPreview } from '../../../shared/attachment-guard'
 import type { AttachmentInfo, MessageView, ThreadView as TV } from '../../../shared/types'
 import { formatWhen } from '../../../shared/when'
 import { api, errorText, stream } from '../lib/api'
 import { displayName, fileSize, fullDate, listDate, mdToHtml } from '../lib/format'
 import { useNarrow } from '../lib/narrow'
 import { goBack, useStore } from '../lib/store'
+import AttachmentPreviewModal from './AttachmentPreviewModal'
 import Composer from './Composer'
 import MessageFrame from './MessageFrame'
 import { NoSelection } from './illustrations'
@@ -29,26 +31,40 @@ function useDark() {
 
 function Attachments({ list }: { list: AttachmentInfo[] }) {
   const toast = useStore((s) => s.toast)
+  const [previewId, setPreviewId] = useState<number | null>(null)
   const files = list.filter((a) => !a.inline)
   if (!files.length) return null
   const run = (p: Promise<unknown>) => p.catch((e) => toast({ level: 'error', message: errorText(e) }))
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
-      {files.map((a) => (
-        <div key={a.id} className="group flex max-w-[260px] items-center gap-2 rounded-lg border border-line bg-surface-2 py-1.5 pl-2 pr-1">
-          <FileText size={16} className="shrink-0 text-muted" />
-          <button className="min-w-0 flex-1 text-left" title={t('Open')} onClick={() => void run(window.octo.openAttachment(a.id))}>
-            <div className="truncate text-[12.5px] font-medium">{a.filename}</div>
-            <div className="text-[11px] text-muted">{fileSize(a.size)}</div>
-          </button>
-          <IconButton size="sm" title={t('Save as…')} onClick={() => void run(window.octo.saveAttachment(a.id))}><Download size={14} /></IconButton>
-        </div>
-      ))}
+      {files.map((a) => {
+        const canPreview = classifyAttachmentPreview(a.filename, a.mime) !== 'unsupported'
+        return (
+          <div key={a.id} className="group flex max-w-[280px] items-center gap-2 rounded-lg border border-line bg-surface-2 py-1.5 pl-2 pr-1">
+            <FileText size={16} className="shrink-0 text-muted" />
+            <button
+              className="min-w-0 flex-1 text-left"
+              title={canPreview ? t('Quick preview') : t('Open')}
+              onClick={() => (canPreview ? setPreviewId(a.id) : void run(window.octo.openAttachment(a.id)))}
+            >
+              <div className="truncate text-[12.5px] font-medium">{a.filename}</div>
+              <div className="text-[11px] text-muted">{fileSize(a.size)}</div>
+            </button>
+            {canPreview && (
+              <IconButton size="sm" title={t('Quick preview')} onClick={() => setPreviewId(a.id)}>
+                <Eye size={14} />
+              </IconButton>
+            )}
+            <IconButton size="sm" title={t('Save as…')} onClick={() => void run(window.octo.saveAttachment(a.id))}><Download size={14} /></IconButton>
+          </div>
+        )
+      })}
       {files.length > 1 && (
         <Button size="sm" variant="ghost" onClick={() => void run(window.octo.saveAllAttachments(files.map((f) => f.id)))}>
           <Download size={13} /> {t('Save all')}
         </Button>
       )}
+      <AttachmentPreviewModal attachments={files} initialId={previewId} onClose={() => setPreviewId(null)} />
     </div>
   )
 }
@@ -527,6 +543,14 @@ export default function ThreadView() {
         >
           <CheckSquare size={15} />
         </IconButton>
+        <IconButton
+          size="sm"
+          title={t('Private note (N)')}
+          active={!!thread.note || s.noteEditingFor === thread.thread_id}
+          onClick={() => useStore.setState({ noteEditingFor: s.noteEditingFor === thread.thread_id ? null : thread.thread_id })}
+        >
+          <StickyNote size={15} />
+        </IconButton>
         <IconButton size="sm" title={t('Move (V)')} onClick={() => useStore.setState({ moveFor: ids })}><FolderInput size={15} /></IconButton>
         <button
           type="button"
@@ -560,14 +584,24 @@ export default function ThreadView() {
             </div>
           </div>
           {summaryFor === thread.thread_id && <AutoSummary threadId={thread.thread_id} onClose={() => setSummaryFor(null)} />}
+          {(thread.note || s.noteEditingFor === thread.thread_id) && (
+            <ThreadNoteCard
+              threadId={thread.thread_id}
+              note={thread.note}
+              editing={s.noteEditingFor === thread.thread_id}
+              onEdit={(on) => useStore.setState({ noteEditingFor: on ? thread.thread_id : null })}
+            />
+          )}
 
           {thread.is_new_sender && (
-            <div className="mb-3 flex items-center gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-2.5">
-              <ShieldCheck size={18} className="text-warning" />
-              <div className="flex-1 text-[13px]"><b>{thread.from.email}</b> {t('is writing to you for the first time.')}</div>
-              <Button size="sm" variant="primary" onClick={() => void s.senders('accept', [thread.from.email])}>{t('Accept')}</Button>
-              <Button size="sm" variant="soft" onClick={() => void s.senders('accept', ['@' + thread.from.email.split('@')[1]])}>{t('Accept domain')}</Button>
-              <Button size="sm" variant="danger" onClick={() => void s.senders('block', [thread.from.email])}>{t('Block address')}</Button>
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-2.5">
+              <ShieldCheck size={18} className="shrink-0 text-warning" />
+              <div className="min-w-[180px] flex-1 text-[13px]"><b>{thread.from.email}</b> {t('is writing to you for the first time.')}</div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="primary" onClick={() => void s.senders('accept', [thread.from.email])}>{t('Accept')}</Button>
+                <Button size="sm" variant="soft" onClick={() => void s.senders('accept', ['@' + thread.from.email.split('@')[1]])}>{t('Accept domain')}</Button>
+                <Button size="sm" variant="danger" onClick={() => void s.senders('block', [thread.from.email])}>{t('Block address')}</Button>
+              </div>
             </div>
           )}
           {hasUnsub && thread.category !== 'people' && (
@@ -656,6 +690,111 @@ function AutoSummary({ threadId, onClose }: { threadId: number; onClose: () => v
         <button onClick={onClose}><X size={14} /></button>
       </div>
       <div className="ai-text selectable text-[13.5px] leading-relaxed" dangerouslySetInnerHTML={{ __html: mdToHtml(text || '…') }} />
+    </div>
+  )
+}
+
+function ThreadNoteCard({
+  threadId,
+  note,
+  editing,
+  onEdit,
+}: {
+  threadId: number
+  note: string | null
+  editing: boolean
+  onEdit: (on: boolean) => void
+}) {
+  const toast = useStore((s) => s.toast)
+  const [text, setText] = useState(note || '')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    setText(note || '')
+  }, [threadId, note])
+
+  const save = async (nextVal = text) => {
+    setSaving(true)
+    try {
+      const res = await api.setThreadNote(threadId, nextVal)
+      onEdit(false)
+      if (res.message) {
+        toast({ level: 'success', message: res.message })
+      }
+    } catch (e) {
+      toast({ level: 'error', message: errorText(e) })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="anim-in mb-3 rounded-xl border border-warning/35 bg-warning/10 px-4 py-2.5">
+      <div className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold text-warning">
+        <StickyNote size={13} />
+        <span>{t('Private note')}</span>
+        <span className="font-normal text-muted">· {t('Only visible to you')}</span>
+        <span className="flex-1" />
+        {!editing && (
+          <button type="button" className="font-normal text-muted hover:text-fg" onClick={() => onEdit(true)}>
+            {t('Edit')}
+          </button>
+        )}
+        {note && !editing && (
+          <button type="button" className="ml-2 font-normal text-muted hover:text-danger" onClick={() => void save('')}>
+            {t('Remove')}
+          </button>
+        )}
+      </div>
+      {editing ? (
+        <div className="mt-1.5 flex flex-col gap-2">
+          <textarea
+            autoFocus
+            rows={3}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                e.preventDefault()
+                void save()
+              } else if (e.key === 'Escape') {
+                e.preventDefault()
+                setText(note || '')
+                onEdit(false)
+              }
+            }}
+            placeholder={t('Add context, phone call notes, tracking numbers…')}
+            className="w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 text-[13px] text-fg outline-none placeholder:text-faint focus:border-accent"
+          />
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="primary" disabled={saving} onClick={() => void save()}>
+              {saving && <Spinner className="h-3.5 w-3.5" />} {t('Save note')}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setText(note || '')
+                onEdit(false)
+              }}
+            >
+              {t('Cancel')}
+            </Button>
+            {note && (
+              <Button size="sm" variant="ghost" className="ml-auto text-danger" disabled={saving} onClick={() => void save('')}>
+                {t('Remove')}
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div
+          className="selectable cursor-pointer whitespace-pre-wrap text-[13px] leading-relaxed text-fg"
+          onClick={() => onEdit(true)}
+        >
+          {note}
+        </div>
+      )}
     </div>
   )
 }

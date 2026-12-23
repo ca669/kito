@@ -277,7 +277,7 @@ export function Modal({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 pt-[8vh] backdrop-blur-[1px]" onMouseDown={onClose}>
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[60] flex items-start justify-center bg-black/35 pt-[8vh] backdrop-blur-[1px]" onMouseDown={onClose}>
       <div
         className="anim-in flex max-h-[84vh] flex-col overflow-hidden rounded-2xl border border-line bg-surface"
         style={{ width, maxWidth: 'calc(100vw - 20px)', boxShadow: 'var(--shadow)' }}

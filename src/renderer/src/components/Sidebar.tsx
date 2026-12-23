@@ -1,6 +1,6 @@
 import {
   AlarmClock, Archive, Ban, Bell, CalendarDays, ChevronDown, ChevronRight, Clock, Contact, FileEdit, Folder as FolderIcon,
-  Inbox, Newspaper, Pin, Plus, RefreshCw, Search, Send, Settings, ShieldQuestion, Sparkles, Trash2, TriangleAlert, Users, Coffee,
+  Inbox, MailCheck, Newspaper, Pin, Plus, RefreshCw, Search, Send, Settings, ShieldQuestion, Sparkles, Trash2, TriangleAlert, Users, Coffee,
 } from 'lucide-react'
 import { type ReactNode, useMemo, useRef, useState } from 'react'
 import type { Account, Folder, MailboxRef } from '../../../shared/types'
@@ -512,6 +512,9 @@ export default function Sidebar() {
         <div className="flex items-center justify-between">
           <IconButton title={t('Ask AI about your mail')} active={view === 'ask'} onClick={() => setView('ask')}>
             <Sparkles size={16} />
+          </IconButton>
+          <IconButton title={t('Subscriptions')} active={view === 'subscriptions'} onClick={() => setView('subscriptions')}>
+            <MailCheck size={16} />
           </IconButton>
           <IconButton title={t('Calendar')} active={view === 'calendar'} onClick={() => setView('calendar')}>
             <CalendarDays size={16} />

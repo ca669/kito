@@ -1,7 +1,7 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   AlarmClock, Archive, Bell, BellOff, Check, CheckSquare, ChevronDown, ChevronRight, Circle, Clock, Coffee, Flag, FolderInput, Inbox, MailOpen, Mail, Newspaper,
-  Paperclip, PenLine, Pin, PinOff, RefreshCw, Search, ShieldCheck, ShieldX, Star, Trash2, TriangleAlert, Users, X,
+  Paperclip, PenLine, Pin, PinOff, RefreshCw, Search, ShieldCheck, ShieldX, SlidersHorizontal, Star, StickyNote, Trash2, TriangleAlert, Users, X,
 } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { Category, ThreadSummary } from '../../../shared/types'
@@ -243,6 +243,7 @@ const ThreadRow = memo(function ThreadRow({
         </div>
         <div className="flex items-center gap-1.5">
           <span className={cx('min-w-0 flex-1 truncate text-[13px]', th.unread ? 'font-medium text-fg' : 'text-fg/80')}>{th.subject}</span>
+          {th.note && <StickyNote size={12.5} className="shrink-0 text-warning" />}
           {th.has_attachments && <Paperclip size={13} className="shrink-0 text-muted" />}
           {th.message_count > 1 && (
             <span className="shrink-0 rounded bg-surface-2 px-1.5 py-[1px] text-[11px] font-medium tabular-nums text-muted">
@@ -317,19 +318,38 @@ export default function ThreadList() {
   const [expanded, setExpanded] = useState<Set<Category>>(new Set())
   const [menu, setMenu] = useState<{ x: number; y: number; t: ThreadSummary } | null>(null)
   const [drag, setDrag] = useState<DragSweep | null>(null)
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [quickFilter, setQuickFilter] = useState<'unread' | 'attachments' | 'pinned' | 'notes' | null>(null)
   const dragRef = useRef<DragSweep | null>(null)
   const pointerPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   const rowsRef = useRef<Row[]>([])
-  const smart = mailbox.kind === 'smart' && settings?.smartInbox !== false
+  const smart = mailbox.kind === 'smart' && settings?.smartInbox !== false && !quickFilter
   const groupCats = useMemo(() => {
     const g = new Set<Category>()
     if (smart && settings?.groupNotifications !== false) g.add('notification')
     if (smart && settings?.groupNewsletters !== false) g.add('newsletter')
     return g
   }, [smart, settings])
+  const visibleThreads = useMemo(() => {
+    if (!quickFilter) {
+      return threads
+    }
+    return threads.filter((th) => {
+      if (quickFilter === 'unread') {
+        return th.unread
+      }
+      if (quickFilter === 'attachments') {
+        return th.has_attachments
+      }
+      if (quickFilter === 'pinned') {
+        return th.pinned
+      }
+      return Boolean(th.note)
+    })
+  }, [threads, quickFilter])
   const rows = useMemo(
-    () => buildRows(threads, smart, groupCats, expanded, smart && settings?.gatekeeper === 'on' ? counts?.newsenders || 0 : 0),
-    [threads, smart, groupCats, expanded, settings?.gatekeeper, counts?.newsenders],
+    () => buildRows(visibleThreads, smart, groupCats, expanded, smart && settings?.gatekeeper === 'on' ? counts?.newsenders || 0 : 0),
+    [visibleThreads, smart, groupCats, expanded, settings?.gatekeeper, counts?.newsenders],
   )
   rowsRef.current = rows
   const compact = settings?.density === 'compact'
@@ -521,6 +541,20 @@ export default function ThreadList() {
           <IconButton title={t('Refresh')} onClick={() => void refreshList(true)}><RefreshCw size={15} /></IconButton>
         )}
         <IconButton
+          title={t('Filter messages')}
+          active={filterOpen || !!quickFilter}
+          onClick={() => {
+            if (filterOpen && quickFilter) {
+              setQuickFilter(null)
+              setFilterOpen(false)
+            } else {
+              setFilterOpen(!filterOpen)
+            }
+          }}
+        >
+          <SlidersHorizontal size={15} />
+        </IconButton>
+        <IconButton
           title={t('Search')}
           active={showSearch}
           onClick={() => {
@@ -542,6 +576,42 @@ export default function ThreadList() {
       {showSearch && (
         <div className="px-3 pb-2.5">
           <SearchBar autoFocus onClose={() => s.setSearchOpen(false)} />
+        </div>
+      )}
+      {(filterOpen || quickFilter) && (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-line/70 px-3 pb-2.5">
+          {([
+            ['unread', t('Unread')],
+            ['attachments', t('Attachments')],
+            ['pinned', t('Pinned')],
+            ['notes', t('Notes')],
+          ] as const).map(([key, label]) => {
+            const active = quickFilter === key
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setQuickFilter(active ? null : key)}
+                className={cx(
+                  'rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-colors',
+                  active
+                    ? 'border-accent bg-accent-soft text-accent'
+                    : 'border-line bg-surface-2 text-muted hover:text-fg',
+                )}
+              >
+                {label}
+              </button>
+            )
+          })}
+          {quickFilter && (
+            <button
+              type="button"
+              onClick={() => setQuickFilter(null)}
+              className="ml-auto text-[11.5px] text-muted hover:text-fg"
+            >
+              {t('Clear')}
+            </button>
+          )}
         </div>
       )}
       {checked.length > 0 && (

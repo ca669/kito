@@ -115,6 +115,35 @@ export interface ThreadSummary {
   is_new_sender: boolean
   priority: boolean
   outgoing_last: boolean
+  note: string | null
+}
+
+export interface SubscriptionSummary {
+  email: string
+  name: string | null
+  domain: string
+  account_ids: number[]
+  total: number
+  unread: number
+  read_rate: number
+  last_date: number
+  latest_message_id: number
+  latest_thread_id: number
+  can_one_click: boolean
+  has_unsubscribe: boolean
+  status: 'unknown' | 'accepted' | 'blocked'
+  unsubscribed: boolean
+}
+
+export interface AttachmentPreview {
+  id: number
+  filename: string
+  mime: string
+  size: number
+  kind: 'image' | 'pdf' | 'text' | 'unsupported'
+  dataBase64?: string
+  text?: string
+  truncated?: boolean
 }
 
 export interface AttachmentInfo {
@@ -374,6 +403,7 @@ export interface AppSettings {
   groupNotifications: boolean
   gatekeeper: 'off' | 'on'
   undoSendSeconds: number
+  attachmentGuard: boolean
   composeInDialog: boolean
   markReadOnOpen: boolean
   loadRemoteImages: 'always' | 'contacts' | 'never'
@@ -386,11 +416,13 @@ export interface AppSettings {
   launchAtLogin: boolean
   minimizeToTray: boolean
   ai: {
-    provider: 'ollama' | 'claude' | 'off'
+    provider: 'ollama' | 'claude' | 'opencode' | 'off'
     ollamaUrl: string
     ollamaModel: string
     ollamaEmbedModel: string
     claudeModel: string
+    opencodeUrl: string
+    opencodeModel: string
     smartCategorize: boolean
     autoSummaries: boolean
     replyLanguage: 'auto' | 'de' | 'en' | 'pl'

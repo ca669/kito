@@ -12,6 +12,7 @@ const TIPS = [
   ['has:pdf', t('with a PDF file')],
   ['is:unread', t('unread messages')],
   ['is:pinned', t('pinned messages')],
+  ['has:note', t('with a private note')],
   ['newer_than:7d', t('from the last 7 days')],
   ['before:2026/01/01', t('before a date')],
   ['category:newsletter', t('category')],

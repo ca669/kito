@@ -1,10 +1,10 @@
 import { t } from '../shared/i18n'
 import type {
-  Address, AttachmentInfo, Category, FolderRole, MailboxRef, MessageView, ThreadSummary, ThreadView,
+  Address, AttachmentInfo, Category, FolderRole, MailboxRef, MessageView, SubscriptionSummary, ThreadSummary, ThreadView,
 } from '../shared/types'
 import { all, get, inList, now, parseJson, type Row } from './db'
 import { threadDrafts } from './drafts'
-import { getSettings } from './settings'
+import { getKV, getSettings } from './settings'
 
 export interface ListOptions {
   accountId?: number | null
@@ -199,6 +199,7 @@ export function summarize(threadRows: Row[]): ThreadSummary[] {
       is_new_sender: newSenderThreads.has(t.id),
       priority: !!t.priority || vipThreads.has(t.id),
       outgoing_last: !!latest.is_outgoing,
+      note: t.note ?? null,
     })
   }
   return out
@@ -392,4 +393,94 @@ export function counts(): Counts {
 /** Cheap unread count for the taskbar/tray badge. */
 export function inboxUnreadCount(): number {
   return inboxStats().inboxUnread
+}
+
+/** Aggregate newsletter / mailing-list senders for the Subscriptions hub. */
+export function listSubscriptions(accountId?: number | null): SubscriptionSummary[] {
+  const accClause = accountId ? 'AND m.account_id = ?' : ''
+  const accParams = accountId ? [accountId] : []
+  const rows = all(
+    `SELECT
+       LOWER(m.from_email) AS email,
+       MAX(m.from_name) AS name,
+       COUNT(DISTINCT COALESCE(m.gm_msgid, m.msgid, CAST(m.id AS TEXT))) AS total,
+       SUM(CASE WHEN m.seen = 0 THEN 1 ELSE 0 END) AS unread,
+       MAX(m.date) AS last_date,
+       MAX(CASE WHEN m.list_unsubscribe IS NOT NULL AND TRIM(m.list_unsubscribe) != '' THEN 1 ELSE 0 END) AS has_unsub,
+       MAX(CASE WHEN m.list_unsubscribe_post LIKE '%One-Click%' THEN 1 ELSE 0 END) AS one_click
+     FROM messages m
+     JOIN folders f ON f.id = m.folder_id
+     LEFT JOIN threads t ON t.id = m.thread_id
+     WHERE m.hidden = 0
+       AND m.is_outgoing = 0
+       AND m.from_email IS NOT NULL
+       AND TRIM(m.from_email) != ''
+       AND (f.role IS NULL OR f.role NOT IN ('trash', 'junk'))
+       AND (
+         m.list_unsubscribe IS NOT NULL
+         OR m.list_id IS NOT NULL
+         OR m.category = 'newsletter'
+         OR t.category = 'newsletter'
+       )
+       ${accClause}
+     GROUP BY LOWER(m.from_email)
+     ORDER BY total DESC, last_date DESC`,
+    ...accParams,
+  )
+  if (!rows.length) {
+    return []
+  }
+
+  const unsubSet = new Set(getKV<string[]>('unsubscribedSenders', []).map((e) => e.toLowerCase()))
+  const emails = rows.map((r) => String(r.email))
+  const contactRows = all<{ email: string; status: string }>(
+    `SELECT LOWER(email) AS email, status FROM contacts WHERE LOWER(email) IN (${inList(emails)})`,
+    ...emails,
+  )
+  const contactStatus = new Map(contactRows.map((c) => [c.email, c.status as 'unknown' | 'accepted' | 'blocked']))
+
+  const out: SubscriptionSummary[] = []
+  for (const r of rows) {
+    const email = String(r.email)
+    const latest = get<{ id: number; thread_id: number; from_name: string | null }>(
+      `SELECT m.id, m.thread_id, m.from_name FROM messages m
+       JOIN folders f ON f.id = m.folder_id
+       WHERE LOWER(m.from_email) = ? AND m.hidden = 0 AND m.is_outgoing = 0
+         AND (f.role IS NULL OR f.role NOT IN ('trash', 'junk'))
+         ${accClause}
+       ORDER BY (m.list_unsubscribe IS NOT NULL) DESC, m.date DESC LIMIT 1`,
+      email,
+      ...accParams,
+    )
+    if (!latest) {
+      continue
+    }
+    const accRows = all<{ account_id: number }>(
+      `SELECT DISTINCT m.account_id FROM messages m
+       WHERE LOWER(m.from_email) = ? AND m.hidden = 0 AND m.is_outgoing = 0 ${accClause}`,
+      email,
+      ...accParams,
+    )
+    const total = Number(r.total) || 0
+    const unread = Math.min(total, Number(r.unread) || 0)
+    const readRate = total > 0 ? Math.round(((total - unread) / total) * 100) : 0
+    const domain = email.includes('@') ? email.split('@')[1] : ''
+    out.push({
+      email,
+      name: latest.from_name || r.name || null,
+      domain,
+      account_ids: accRows.map((a) => a.account_id),
+      total,
+      unread,
+      read_rate: readRate,
+      last_date: Number(r.last_date) || 0,
+      latest_message_id: latest.id,
+      latest_thread_id: latest.thread_id,
+      can_one_click: !!r.one_click,
+      has_unsubscribe: !!r.has_unsub,
+      status: contactStatus.get(email) || 'unknown',
+      unsubscribed: unsubSet.has(email),
+    })
+  }
+  return out
 }

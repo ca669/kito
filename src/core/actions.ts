@@ -9,7 +9,7 @@ import { bus } from './events'
 import { type Actor, record } from './history'
 import { cancelOps, enqueue, type OpPayload } from './ops'
 import { threadMessageIds } from './queries'
-import { getSettings } from './settings'
+import { getKV, getSettings, setKV } from './settings'
 import { refreshThreadCategories, setContactStatus, setSenderCategory, setVip } from './smart'
 
 export interface ActionResult {
@@ -386,18 +386,56 @@ export function sendersOfThreads(threadIds: number[]): string[] {
 
 export function unsubscribe(threadIds: number[], actor: Actor = 'ui'): ActionResult {
   const rows = all(
-    `SELECT m.id, m.account_id, m.list_unsubscribe, m.list_unsubscribe_post FROM messages m
+    `SELECT m.id, m.account_id, m.from_email, m.list_unsubscribe, m.list_unsubscribe_post FROM messages m
      WHERE m.thread_id IN (${inList(threadIds)}) AND m.list_unsubscribe IS NOT NULL ORDER BY m.date DESC`,
     ...threadIds,
   )
   if (!rows.length) throw new Error(t('This message has no List-Unsubscribe header'))
   const done = new Set<number>()
   const entry = snapshot(threadIds, t('Unsubscribed from the list'))
+  const unsubSet = new Set(getKV<string[]>('unsubscribedSenders', []).map((e) => e.toLowerCase()))
   for (const r of rows) {
+    if (r.from_email) {
+      unsubSet.add(String(r.from_email).toLowerCase())
+    }
     if (done.has(r.account_id)) continue
     done.add(r.account_id)
     entry.opIds.push(enqueue('unsubscribe', r.account_id, { messageIds: [r.id] }, { actor }))
   }
+  setKV('unsubscribedSenders', [...unsubSet])
   record(actor, 'unsubscribe', threadIds.join(','))
   return finish(entry, rows.length)
+}
+
+/** Save or clear a private local note on a conversation thread. */
+export function setThreadNote(threadId: number, note: string | null, actor: Actor = 'ui'): ActionResult {
+  const existing = get<{ id: number }>('SELECT id FROM threads WHERE id = ?', threadId)
+  if (!existing) {
+    throw new Error(t('Conversation does not exist'))
+  }
+  const cleaned = note && note.trim() ? note.trim() : null
+  run('UPDATE threads SET note = ? WHERE id = ?', cleaned, threadId)
+  record(actor, 'thread-note', threadId, { hasNote: !!cleaned })
+  bus.emitEvent({ type: 'thread-changed', threadIds: [threadId] })
+  bus.emitEvent({ type: 'mailbox-changed' })
+  return { ok: true, affected: 1, message: cleaned ? t('Note saved') : t('Note removed') }
+}
+
+/** Archive all active inbox threads from a specific sender email (with full Undo support). */
+export function archiveFromSender(email: string, actor: Actor = 'ui'): ActionResult {
+  const clean = email.trim().toLowerCase()
+  if (!clean) {
+    return { ok: true, affected: 0 }
+  }
+  const rows = all<{ thread_id: number }>(
+    `SELECT DISTINCT m.thread_id FROM messages m
+     JOIN folders f ON f.id = m.folder_id
+     WHERE LOWER(m.from_email) = ? AND f.role = 'inbox' AND m.hidden = 0 AND m.is_outgoing = 0`,
+    clean,
+  )
+  const ids = rows.map((r) => r.thread_id)
+  if (!ids.length) {
+    return { ok: true, affected: 0, message: t('No inbox messages from {email}', { email: clean }) }
+  }
+  return archive(ids, actor)
 }

@@ -7,7 +7,7 @@ import { api, errorText } from './api'
 import { syncLanguage } from './lang'
 import { isNarrow } from './narrow'
 
-export type View = 'mail' | 'calendar' | 'contacts' | 'settings' | 'ask'
+export type View = 'mail' | 'calendar' | 'contacts' | 'settings' | 'ask' | 'subscriptions'
 
 export interface Toast {
   id: number
@@ -56,6 +56,8 @@ interface State {
   toasts: Toast[]
   composer: ComposerRequest | null
   palette: boolean
+  shortcutsOpen: boolean
+  noteEditingFor: number | null
   snoozeFor: number[] | null
   pickerMode: 'snooze' | 'remind'
   moveFor: number[] | null
@@ -120,6 +122,8 @@ export const useStore = create<State>((set, get) => ({
   toasts: [],
   composer: null,
   palette: false,
+  shortcutsOpen: false,
+  noteEditingFor: null,
   snoozeFor: null,
   pickerMode: 'snooze',
   moveFor: null,

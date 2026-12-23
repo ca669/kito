@@ -139,6 +139,7 @@ export function parseQuery(q: string): ParsedQuery {
       case 'has': {
         if (v === 'attachment' || v === 'attachments') out.where.push(N({ sql: 'm.has_attachments = 1', params: [] }))
         else if (v === 'reminder') out.threadWhere.push(N({ sql: 't.reminder_at IS NOT NULL', params: [] }))
+        else if (v === 'note' || v === 'notes') out.threadWhere.push(N({ sql: "t.note IS NOT NULL AND TRIM(t.note) != ''", params: [] }))
         else if (v === 'link' || v === 'links') out.where.push(N({ sql: "EXISTS (SELECT 1 FROM bodies b WHERE b.message_id = m.id AND b.html LIKE '%href=\"http%')", params: [] }))
         else if (v === 'invite' || v === 'invitation') out.where.push(N({ sql: 'm.calendar_part IS NOT NULL', params: [] }))
         else if (DOC_EXT[v.replace(/s$/, '')] || DOC_EXT[v]) {
@@ -219,6 +220,9 @@ export function parseQuery(q: string): ParsedQuery {
         break
       case 'thread':
         out.where.push(N({ sql: 'm.thread_id = ?', params: [Number(val)] }))
+        break
+      case 'note':
+        out.threadWhere.push(N({ sql: "LOWER(COALESCE(t.note,'')) LIKE ?", params: [`%${v}%`] }))
         break
       default:
         // unknown operator: treat the whole token as text

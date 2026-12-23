@@ -6,6 +6,7 @@ import MeetingBanner from './components/MeetingBanner'
 import UpdateBanner from './components/UpdateBanner'
 import { MovePicker, SnoozePicker } from './components/Pickers'
 import Sidebar from './components/Sidebar'
+import ShortcutsModal from './components/ShortcutsModal'
 import TaskModal from './components/TaskModal'
 import ThreadList from './components/ThreadList'
 import ThreadView from './components/ThreadView'
@@ -22,6 +23,7 @@ import AskView from './views/AskView'
 const SettingsView = lazy(() => import('./views/SettingsView'))
 const CalendarView = lazy(() => import('./views/CalendarView'))
 const ContactsView = lazy(() => import('./views/ContactsView'))
+const SubscriptionsView = lazy(() => import('./views/SubscriptionsView'))
 
 function isTyping(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null
@@ -77,6 +79,11 @@ function useShortcuts() {
       }
       if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return
       if (st.palette || st.snoozeFor || st.moveFor || (st.composer && !st.composer.inline)) return
+      if (e.key === '?') {
+        e.preventDefault()
+        useStore.setState({ shortcutsOpen: !st.shortcutsOpen })
+        return
+      }
       if (st.view !== 'mail' && !['c', '/', 'g'].includes(e.key) && gPressed.current === 0) return
 
       const key = e.key
@@ -97,6 +104,7 @@ function useShortcuts() {
           e.preventDefault()
           st.setMailbox(map[key])
         } else if (key === 'c') st.setView('calendar')
+        else if (key === 'u') st.setView('subscriptions')
         return
       }
       switch (key) {
@@ -118,6 +126,12 @@ function useShortcuts() {
         case 'u': if (sel) void st.act(sel.unread ? 'read' : 'unread'); return
         case 'I': if (st.targets().length) void st.act('read'); return
         case 'm': if (sel) void st.act(sel.muted ? 'unmute' : 'mute'); return
+        case 'n':
+          if (sel) {
+            e.preventDefault()
+            useStore.setState({ noteEditingFor: sel.thread_id })
+          }
+          return
         case 'x': if (sel) st.toggleCheck(sel.thread_id); return
         case '!': if (st.targets().length) void st.act('spam'); return
         case 'r': if (sel) st.compose({ mode: 'replyall', messageId: sel.latest_message_id, threadId: sel.thread_id }); return
@@ -244,7 +258,7 @@ export default function App() {
 }
 
 function MainApp() {
-  const { ready, view, accounts, composer, selected, boot, setView, mailbox, drawer } = useStore()
+  const { ready, view, accounts, composer, selected, boot, setView, mailbox, drawer, shortcutsOpen } = useStore()
   const narrow = useNarrow()
   useShortcuts()
   usePhoneHistory(narrow)
@@ -320,6 +334,7 @@ function MainApp() {
             {view === 'settings' && <SettingsView />}
             {view === 'calendar' && <CalendarView />}
             {view === 'contacts' && <ContactsView />}
+            {view === 'subscriptions' && <SubscriptionsView />}
           </Suspense>
           {view === 'ask' && <AskView />}
         </ViewErrorBoundary>
@@ -328,6 +343,7 @@ function MainApp() {
       <SnoozePicker />
       <MovePicker />
       <TaskModal />
+      <ShortcutsModal open={shortcutsOpen} onClose={() => useStore.setState({ shortcutsOpen: false })} />
       <CommandPalette />
       <Toasts />
       <PromptHost />

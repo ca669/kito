@@ -68,15 +68,15 @@ const dict: Dictionary = {
   octo ai summarize <ID|tID>  ·  octo ai reply <ID|tID> [--instructions "…"]  ·  octo ai ask "question"`]: `AI (Ollama lub Claude wg ustawień):
   octo ai summarize <ID|tID>  ·  octo ai reply <ID|tID> [--instructions "…"]  ·  octo ai ask "pytanie"`,
     [`Other:
-  octo status · octo sync [account] · octo history [--limit N] · octo daemon (sync without a window)
-  octo serve [--port 8787]   home server (e.g. Raspberry Pi): 24/7 engine + API + web interface
-  octo server pair | devices | revoke <ID>    pairing codes and paired devices
-  octo mcp   (MCP server on stdio for Claude Code / Claude Desktop)
+  kito status · kito sync [account] · kito history [--limit N] · kito daemon (sync without a window)
+  kito serve [--port 8787]   home server (e.g. Raspberry Pi): 24/7 engine + API + web interface
+  kito server pair | devices | revoke <ID>    pairing codes and paired devices
+  kito mcp   (MCP server on stdio for Claude Code / Claude Desktop)
 Global: --json (machine-readable data), --no-sync (don't fetch new mail first)`]: `Inne:
-  octo status · octo sync [konto] · octo history [--limit N] · octo daemon (synchronizacja bez okna)
-  octo serve [--port 8787]   serwer domowy (np. Raspberry Pi): silnik 24/7 + API + interfejs WWW
-  octo server pair | devices | revoke <ID>    kody parowania i sparowane urządzenia
-  octo mcp   (serwer MCP na stdio dla Claude Code / Claude Desktop)
+  kito status · kito sync [konto] · kito history [--limit N] · kito daemon (synchronizacja bez okna)
+  kito serve [--port 8787]   serwer domowy (np. Raspberry Pi): silnik 24/7 + API + interfejs WWW
+  kito server pair | devices | revoke <ID>    kody parowania i sparowane urządzenia
+  kito mcp   (serwer MCP na stdio dla Claude Code / Claude Desktop)
 Globalne: --json (dane maszynowe), --no-sync (bez dociągania poczty)`,
 
     // ── errors and messages ──
@@ -233,7 +233,7 @@ Globalne: --json (dane maszynowe), --no-sync (bez dociągania poczty)`,
     RESULT: 'WYNIK',
     DETAILS: 'SZCZEGÓŁY',
 
-    // ── home server (octo serve / octo server) ──
+    // ── home server (kito serve / kito server) ──
     'A sync engine is already running on this computer (the app or a daemon). Close it before starting the server.':
       'Na tym komputerze działa już silnik synchronizacji (aplikacja albo daemon). Zamknij go przed uruchomieniem serwera.',
     [`Kito — home server is running.
@@ -242,18 +242,18 @@ Address:  {addresses}
 Pairing code (valid for 15 min): {code}
 
 In the app: Settings → Home server → enter the address and code. In a browser or on a phone, open the address.
-New code: octo server pair · Device list: octo server devices · Ctrl+C to stop.`]: `Kito — serwer domowy działa.
+New code: kito server pair · Device list: kito server devices · Ctrl+C to stop.`]: `Kito — serwer domowy działa.
 
 Adres:  {addresses}
 Kod parowania (ważny 15 min): {code}
 
 W aplikacji: Ustawienia → Serwer domowy → wpisz adres i kod. W przeglądarce/telefonie otwórz adres.
-Nowy kod: octo server pair · Lista urządzeń: octo server devices · Ctrl+C kończy.`,
+Nowy kod: kito server pair · Lista urządzeń: kito server devices · Ctrl+C kończy.`,
     'Pairing code: {code}\nValid until: {time} (single use)': 'Kod parowania: {code}\nWażny do: {time} (jednorazowy)',
     DEVICE: 'URZĄDZENIE',
     PAIRED: 'SPAROWANE',
     'LAST SEEN': 'OSTATNIO',
-    'Give a device ID (octo server devices)': 'Podaj ID urządzenia (octo server devices)',
+    'Give a device ID (kito server devices)': 'Podaj ID urządzenia (kito server devices)',
     'Access revoked.': 'Odebrano dostęp.',
     'No such device.': 'Nie ma takiego urządzenia.',
   },

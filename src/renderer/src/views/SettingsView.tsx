@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify'
 import {
-  Bell, Bot, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, KeyRound, Lock, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
+  Bell, Bot, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, Eye, EyeOff, KeyRound, Lock, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
 } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import type { TaskIntegrationView, TaskProvider } from '../../../core/integrations'
@@ -601,6 +601,12 @@ function GeneralTab() {
           </div>
         </Field>
         <Toggle
+          checked={s.attachmentGuard ?? true}
+          onChange={(v) => set({ attachmentGuard: v })}
+          label={t('Warn about forgotten attachments')}
+          hint={t('Checks your subject and message (English, German, Polish) for attachment keywords when no file is attached.')}
+        />
+        <Toggle
           checked={s.composeInDialog ?? true}
           onChange={(v) => set({ composeInDialog: v })}
           label={t('Open compose and reply in a dialog')}
@@ -863,10 +869,132 @@ function RulesTab() {
   )
 }
 
+function ApiKeyField({
+  hasKey,
+  placeholder,
+  onSave,
+  onRemove,
+}: {
+  hasKey: boolean
+  placeholder: string
+  onSave: (value: string) => Promise<void>
+  onRemove: () => Promise<void>
+}) {
+  const secretStore = useStore((st) => st.secretStore)
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState('')
+  const [show, setShow] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const submit = async () => {
+    const trimmed = value.trim()
+    if (!trimmed) {
+      return
+    }
+    setBusy(true)
+    try {
+      await onSave(trimmed)
+      setValue('')
+      setShow(false)
+      setEditing(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = async () => {
+    setBusy(true)
+    try {
+      await onRemove()
+      setValue('')
+      setEditing(false)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (hasKey && !editing) {
+    return (
+      <Field label={t('API key')}>
+        <div className="flex items-center gap-2.5 rounded-xl border border-success/30 bg-success/5 px-3 py-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-success/15 text-success">
+            <Check size={14} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] font-medium text-fg">{t('API key saved')}</span>
+              <span className="font-mono text-[11px] tracking-widest text-faint">••••••••••••</span>
+            </div>
+            <div className="truncate text-[11.5px] text-muted">{t('Stored securely {where}', { where: secretStore })}</div>
+          </div>
+          <Button size="sm" variant="soft" disabled={busy} onClick={() => setEditing(true)}>
+            {t('Change')}
+          </Button>
+          <IconButton size="sm" danger title={t('Remove')} disabled={busy} onClick={() => void remove()}>
+            <Trash2 size={14} />
+          </IconButton>
+        </div>
+      </Field>
+    )
+  }
+
+  return (
+    <Field label={t('API key')}>
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <KeyRound size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+          <input
+            autoFocus={editing}
+            className={cx(inputCls, 'pl-8 pr-9 font-mono text-[12.5px]')}
+            type={show ? 'text' : 'password'}
+            placeholder={placeholder}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                void submit()
+              } else if (e.key === 'Escape' && editing) {
+                setValue('')
+                setEditing(false)
+              }
+            }}
+          />
+          <button
+            type="button"
+            tabIndex={-1}
+            title={show ? t('Hide key') : t('Show key')}
+            onClick={() => setShow((v) => !v)}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-fg"
+          >
+            {show ? <EyeOff size={14} /> : <Eye size={14} />}
+          </button>
+        </div>
+        <Button variant="primary" size="sm" disabled={busy || !value.trim()} onClick={() => void submit()}>
+          {busy ? <Spinner className="h-3.5 w-3.5" /> : t('Save')}
+        </Button>
+        {editing && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setValue('')
+              setShow(false)
+              setEditing(false)
+            }}
+          >
+            {t('Cancel')}
+          </Button>
+        )}
+      </div>
+    </Field>
+  )
+}
+
 function AiTab() {
   const [s, set] = useSettings()
   const [status, setStatus] = useState<Awaited<ReturnType<typeof api.aiStatus>> | null>(null)
-  const [key, setKey] = useState('')
   const toast = useStore((st) => st.toast)
   const load = async () => setStatus(await api.aiStatus())
   useEffect(() => void load(), [])
@@ -882,6 +1010,15 @@ function AiTab() {
       color: '#18181b',
       statusText: status ? (ollamaOnline ? `${t('Online')} · ${status.ollamaModels.length}` : t('Offline')) : '…',
       statusOk: ollamaOnline,
+    },
+    {
+      id: 'opencode' as const,
+      title: 'OpenCode',
+      subtitle: t('OpenCode Inference API'),
+      badge: 'OC',
+      color: '#2563eb',
+      statusText: status?.hasOpencodeKey ? t('Key saved') : t('No key'),
+      statusOk: !!status?.hasOpencodeKey,
     },
     {
       id: 'claude' as const,
@@ -910,7 +1047,7 @@ function AiTab() {
         <div className="mb-2.5 px-0.5 text-[12.5px] leading-relaxed text-muted">
           {t('Summaries, reply drafting, translations, quick replies and questions about your mail.')}
         </div>
-        <div className="grid grid-cols-3 gap-2.5 max-md:grid-cols-1">
+        <div className="grid grid-cols-4 gap-2.5 max-lg:grid-cols-2 max-sm:grid-cols-1">
           {providerCards.map((p) => {
             const active = s.ai.provider === p.id
             return (
@@ -962,14 +1099,81 @@ function AiTab() {
         </Section>
       )}
 
-      {s.ai.provider === 'claude' && (
-        <Section title="Claude (Anthropic API)" hint={t('The key from console.anthropic.com is stored {where}. Email content is then sent to the Anthropic API.', { where: useStore.getState().secretStore })}>
-          <Field label={status?.hasClaudeKey ? t('API key (saved — enter a new one to change it)') : t('API key')}>
-            <div className="flex gap-2">
-              <input className={inputCls} type="password" placeholder="sk-ant-…" value={key} onChange={(e) => setKey(e.target.value)} />
-              <Button variant={key ? 'primary' : 'ghost'} onClick={async () => (await api.setClaudeKey(key || null), setKey(''), toast({ level: 'success', message: key ? t('Key saved') : t('Key removed') }), void load())}>{key ? t('Save') : t('Remove')}</Button>
+      {s.ai.provider === 'opencode' && (
+        <Section
+          title="OpenCode (Inference API)"
+          hint={t('Your OpenCode API key is stored {where}. Works with OpenCode Inference (opencode.ai/inference/openai/v1) and any OpenAI-compatible OpenCode endpoint.', { where: useStore.getState().secretStore })}
+        >
+          <Field label={t('API base URL')}>
+            <input
+              className={inputCls}
+              value={s.ai.opencodeUrl || 'https://opencode.ai/inference/openai/v1'}
+              onChange={(e) => ai({ opencodeUrl: e.target.value })}
+              placeholder="https://opencode.ai/inference/openai/v1"
+            />
+          </Field>
+          <ApiKeyField
+            hasKey={!!status?.hasOpencodeKey}
+            placeholder="oc_… / sk-…"
+            onSave={async (v) => {
+              await api.setOpencodeKey(v)
+              toast({ level: 'success', message: t('Key saved') })
+              await load()
+            }}
+            onRemove={async () => {
+              await api.setOpencodeKey(null)
+              toast({ level: 'success', message: t('Key removed') })
+              await load()
+            }}
+          />
+          <Field
+            label="Model"
+            hint={t('Choose from models returned by the OpenCode API or type any model ID below.')}
+          >
+            <div className="flex flex-col gap-2">
+              <div className="flex gap-2">
+                <Select
+                  className="flex-1"
+                  value={s.ai.opencodeModel || 'big-pickle'}
+                  onChange={(v) => ai({ opencodeModel: v })}
+                  options={[
+                    ...(status?.opencodeModels || []).map((m) => ({ value: m.id, label: m.label })),
+                    ...((status?.opencodeModels || []).some((m) => m.id === s.ai.opencodeModel)
+                      ? []
+                      : [{ value: s.ai.opencodeModel || 'big-pickle', label: s.ai.opencodeModel || 'big-pickle' }]),
+                  ]}
+                />
+                <IconButton title={t('Refresh list')} onClick={() => void load()}>
+                  <RefreshCw size={14} />
+                </IconButton>
+              </div>
+              <input
+                className={inputCls}
+                value={s.ai.opencodeModel || ''}
+                onChange={(e) => ai({ opencodeModel: e.target.value })}
+                placeholder={t('Custom model ID (e.g. big-pickle, gpt-5.2, claude-sonnet-4-5)')}
+              />
             </div>
           </Field>
+        </Section>
+      )}
+
+      {s.ai.provider === 'claude' && (
+        <Section title="Claude (Anthropic API)" hint={t('The key from console.anthropic.com is stored {where}. Email content is then sent to the Anthropic API.', { where: useStore.getState().secretStore })}>
+          <ApiKeyField
+            hasKey={!!status?.hasClaudeKey}
+            placeholder="sk-ant-…"
+            onSave={async (v) => {
+              await api.setClaudeKey(v)
+              toast({ level: 'success', message: t('Key saved') })
+              await load()
+            }}
+            onRemove={async () => {
+              await api.setClaudeKey(null)
+              toast({ level: 'success', message: t('Key removed') })
+              await load()
+            }}
+          />
           <Field label="Model"><Select value={s.ai.claudeModel} onChange={(v) => ai({ claudeModel: v })} options={(status?.claudeModels || []).map((m) => ({ value: m.id, label: m.label }))} /></Field>
         </Section>
       )}

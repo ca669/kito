@@ -209,10 +209,10 @@ function help(): string {
     t(`AI (Ollama or Claude, per settings):
   octo ai summarize <ID|tID>  ·  octo ai reply <ID|tID> [--instructions "…"]  ·  octo ai ask "question"`),
     t(`Other:
-  octo status · octo sync [account] · octo history [--limit N] · octo daemon (sync without a window)
-  octo serve [--port 8787]   home server (e.g. Raspberry Pi): 24/7 engine + API + web interface
-  octo server pair | devices | revoke <ID>    pairing codes and paired devices
-  octo mcp   (MCP server on stdio for Claude Code / Claude Desktop)
+  kito status · kito sync [account] · kito history [--limit N] · kito daemon (sync without a window)
+  kito serve [--port 8787]   home server (e.g. Raspberry Pi): 24/7 engine + API + web interface
+  kito server pair | devices | revoke <ID>    pairing codes and paired devices
+  kito mcp   (MCP server on stdio for Claude Code / Claude Desktop)
 Global: --json (machine-readable data), --no-sync (don't fetch new mail first)`),
   ].join('\n\n')
 }
@@ -328,7 +328,7 @@ Address:  {addresses}
 Pairing code (valid for 15 min): {code}
 
 In the app: Settings → Home server → enter the address and code. In a browser or on a phone, open the address.
-New code: octo server pair · Device list: octo server devices · Ctrl+C to stop.`, { addresses: urls.join('  '), code }))
+New code: kito server pair · Device list: kito server devices · Ctrl+C to stop.`, { addresses: urls.join('  '), code }))
       await new Promise(() => undefined)
       return
     }
@@ -344,9 +344,9 @@ New code: octo server pair · Device list: octo server devices · Ctrl+C to stop
           { key: 'id', label: 'ID' }, { key: 'name', label: t('DEVICE') }, { key: 'created', label: t('PAIRED') }, { key: 'seen', label: t('LAST SEEN') }, { key: 'ip', label: 'IP' },
         ]))
       } else if (sub === 'revoke') {
-        if (!a._[0]) throw new CliError(t('Give a device ID (octo server devices)'))
+        if (!a._[0]) throw new CliError(t('Give a device ID (kito server devices)'))
         console.log(auth.revokeDevice(a._[0]) ? t('Access revoked.') : t('No such device.'))
-      } else throw new CliError('octo server pair [--name …] | devices | revoke <ID>')
+      } else throw new CliError('kito server pair [--name …] | devices | revoke <ID>')
       return
     }
     case 'daemon': {
