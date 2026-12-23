@@ -100,7 +100,7 @@ Kito speaks **English, German, and Polish** (follows your OS language automatica
 <img src="docs/screenshots/ai-opencode.png" alt="Kito AI settings with Ollama, OpenCode Inference API, and Claude" width="960" />
 </div>
 
-- Works **100% locally with [Ollama](https://ollama.com)**, with **[OpenCode](https://opencode.ai) Inference API** (`opencode.ai/inference/openai/v1`, live model discovery & streaming), with **Claude** using your own API key, or experimentally via your locally installed **Claude Code / Codex CLI** (sandboxed, tools disabled).
+- Works **100% locally with [Ollama](https://ollama.com)**, with **[OpenCode](https://opencode.ai) Inference API** (`opencode.ai/inference/openai/v1`, live model discovery & streaming), with **Claude** using your own API key, or experimentally via your locally installed **Claude Code / Codex CLI** (runs headless in an empty temp folder with tools disabled — note that you are responsible for complying with your CLI provider’s Terms of Service and subscription rules).
 - Thread summaries, reply drafts in your persona/voice, rewrite / shorten / change tone, translate, quick replies, write from a prompt, and **Ask AI** across your entire mailbox with clickable message citations.
 
 ### Home Server *(optional)*
