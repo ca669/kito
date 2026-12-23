@@ -173,6 +173,10 @@ npm test              # mail engine, home server and calendar tests
 node --test tests/pgp.test.mjs
 ```
 
+---
+
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+
 ## License
 
 [MIT](LICENSE). Kito started as a fork of [Octopus Mail](https://github.com/CFGPeter/octopus-mail) and is independently developed and maintained.
