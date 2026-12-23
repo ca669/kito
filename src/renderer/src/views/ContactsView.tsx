@@ -119,6 +119,24 @@ const formOf = (c: Contact | null): FormState => ({ name: c?.name || '', phone: 
 function ContactCard({ email, version, onChanged }: { email: string; version: number; onChanged: () => void }) {
   const toast = useStore((s) => s.toast)
   const compose = useStore((s) => s.compose)
+  const settings = useStore((s) => s.settings)
+  const updateSettings = useStore((s) => s.updateSettings)
+  const autoAnalyzed = (settings?.ai.autoAnalyzeSenders || []).some((x) => x.toLowerCase() === email.toLowerCase())
+  const toggleAutoAnalyze = async (on: boolean) => {
+    if (!settings) {
+      return
+    }
+    const clean = email.trim().toLowerCase()
+    const cur = settings.ai.autoAnalyzeSenders || []
+    const next = on
+      ? (cur.some((x) => x.toLowerCase() === clean) ? cur : [...cur, clean])
+      : cur.filter((x) => x.toLowerCase() !== clean)
+    await updateSettings({ ai: { ...settings.ai, autoAnalyzeSenders: next } })
+    toast({
+      level: 'success',
+      message: on ? t('Enabled automatic AI analysis for {email}', { email }) : t('Disabled automatic AI analysis for {email}', { email }),
+    })
+  }
   const [contact, setContact] = useState<Contact | null>(null)
   const [recent, setRecent] = useState<RecentMessage[] | null>(null)
   const [form, setForm] = useState<FormState>(formOf(null))
@@ -271,6 +289,12 @@ function ContactCard({ email, version, onChanged }: { email: string; version: nu
               onChange={(on) => void run(api.prioritySender([email], on), on ? t('Priority sender') : t('Priority removed'))}
               label={t('Priority (VIP)')}
               hint={t('Their messages go to the top of Smart Inbox.')}
+            />
+            <Toggle
+              checked={autoAnalyzed}
+              onChange={(on) => void toggleAutoAnalyze(on)}
+              label={t('Auto-analyze mail with AI')}
+              hint={t('Automatically summarize incoming and opened messages from this contact.')}
             />
             <Field label={t('Category')}>
               <Select<Category | ''>

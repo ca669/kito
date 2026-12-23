@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {
-  app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, protocol, net, shell, Tray, type MenuItemConstructorOptions,
+  app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, protocol, net, session, shell, Tray, type MenuItemConstructorOptions,
 } from 'electron'
 import os from 'node:os'
 import { getLang, initLang, t, tp, type Lang, type LangSetting } from '../shared/i18n'
@@ -172,6 +172,20 @@ function createWindow(show = true): void {
   })
 
   if (process.env.OCTO_SCREENSHOT) scheduleScreenshots(win)
+  let reloadRetried = false
+  win.webContents.on('did-fail-load', (_e, code) => {
+    // Ignore benign aborts (-3); retry once ignoring cache if an asset failed after an update
+    if (code === -3 || reloadRetried || !win || win.isDestroyed()) {
+      return
+    }
+    reloadRetried = true
+    log('main', 'renderer failed to load, retrying without cache', code)
+    void win.webContents.session.clearCache().finally(() => {
+      if (win && !win.isDestroyed()) {
+        win.webContents.reloadIgnoringCache()
+      }
+    })
+  })
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL)
   else void win.loadFile(path.join(__dirname, '../renderer/index.html'))
 }
@@ -697,11 +711,33 @@ function relaunch(): void {
   app.quit()
 }
 
+async function clearStaleCachesAfterUpdate(): Promise<void> {
+  try {
+    const marker = path.join(app.getPath('userData'), 'last-app-version.txt')
+    const prev = fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8').trim() : ''
+    if (prev !== APP_VERSION) {
+      await session.defaultSession.clearCache()
+      await session.defaultSession.clearCodeCaches({})
+      fs.mkdirSync(path.dirname(marker), { recursive: true })
+      fs.writeFileSync(marker, APP_VERSION, 'utf8')
+      log('main', `cleared renderer cache after version change (${prev || 'fresh'} -> ${APP_VERSION})`)
+    }
+  } catch (e) {
+    log('main', 'cache clear skipped', (e as Error).message)
+  }
+}
+
 app.whenReady().then(async () => {
+  await clearStaleCachesAfterUpdate()
   registerIpc()
   registerCidProtocol()
   backend.onEvent(forwardEvent)
   backend.onSettingsChanged(applyLanguage)
+  try {
+    await backend.start()
+  } catch (e) {
+    log('main', 'engine start failed', (e as Error).message)
+  }
   applyLanguage()
   setAppMenu()
   createTray()
@@ -710,13 +746,6 @@ app.whenReady().then(async () => {
   const link = pendingDeepLink || process.argv.find((a) => a.startsWith(`${PROTOCOL}://`))
   pendingDeepLink = null
   if (link) win?.webContents.once('did-finish-load', () => openDeepLink(link))
-  try {
-    await backend.start()
-  } catch (e) {
-    log('main', 'engine start failed', (e as Error).message)
-  }
-  // the engine sets its language from the process locale; the app follows the OS display language
-  applyLanguage()
   void updateBadge()
 })
 

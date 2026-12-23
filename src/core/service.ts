@@ -31,6 +31,7 @@ import { searchMessages, searchThreads, threadsForMessages } from './search'
 import { getKV, getSettings, setKV, updateSettings } from './settings'
 import * as smart from './smart'
 import { sync } from './sync'
+import * as todos from './todos'
 
 export type ServiceActor = 'ui' | 'cli' | 'mcp'
 const LEVEL: Record<AgentAccess, number> = { none: 0, read: 1, triage: 2, send: 3 }
@@ -379,6 +380,7 @@ export function createService(actor: ServiceActor) {
     },
 
     // ---------- AI ----------
+    aiHasSummary: (threadId: number) => (need('read', threads([threadId])), ai.hasCachedSummary(threadId)),
     aiSummarize: (threadId: number, force?: boolean, onDelta?: (t: string) => void) => (need('read', threads([threadId])), ai.summarizeThread(threadId, { force, onDelta })),
     aiDraftReply: (threadId: number, o: { instructions?: string; tone?: ai.ReplyTone } = {}, onDelta?: (t: string) => void) => (need('read', threads([threadId])), ai.draftReply(threadId, { ...o, onDelta })),
     aiRewrite: (text: string, mode: ai.RewriteMode, custom?: string, onDelta?: (t: string) => void) => ai.rewrite(text, mode, custom, onDelta),
@@ -437,6 +439,14 @@ export function createService(actor: ServiceActor) {
     applyInviteReply: (messageId: number) => (need('send', accountsOfMessages([messageId])), cal.applyInviteReply(messageId, actor)),
     rsvpEvent: (eventId: number, response: 'ACCEPTED' | 'TENTATIVE' | 'DECLINED') => (need('send', 'any'), cal.rsvpEvent(eventId, response, actor)),
     availability: (opts: Parameters<typeof cal.findAvailability>[0]) => cal.findAvailability(opts),
+
+    // ---------- local to-dos ----------
+    listTodos: (filter?: 'open' | 'done' | 'all') => todos.listTodos(filter),
+    openTodoCount: () => todos.openTodoCount(),
+    addTodo: (input: Parameters<typeof todos.addTodo>[0]) => (agent && need('triage', 'any'), todos.addTodo(input)),
+    toggleTodo: (id: number, done?: boolean) => (agent && need('triage', 'any'), todos.toggleTodo(id, done)),
+    deleteTodo: (id: number) => (agent && need('triage', 'any'), todos.deleteTodo(id)),
+    clearCompletedTodos: () => (agent && need('triage', 'any'), todos.clearCompletedTodos()),
 
     // ---------- integrations (tasks / tickets) ----------
     listTaskIntegrations: () => integrations.listTaskIntegrations(),

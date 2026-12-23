@@ -272,4 +272,37 @@ describe('Kito v0.5.0 core integration', () => {
         assert.ok(st.opencodeModels.length > 0)
         ui.setOpencodeKey(null)
     })
+
+    it('manages local To-Do items linked to email threads', () => {
+        assert.equal(ui.openTodoCount(), 0)
+        const t1 = ui.addTodo({
+            title: 'Confirm Jan 15 call with Ralf & Benedict',
+            thread_id: peopleThreadId,
+            thread_subject: 'Project kickoff & invoice',
+            from_email: 'anna@studio.example',
+        })
+        // Re-adding the same to-do for the same thread deduplicates cleanly
+        const t1Dup = ui.addTodo({
+            title: '  confirm jan 15 call with ralf & benedict  ',
+            thread_id: peopleThreadId,
+        })
+        assert.equal(t1Dup.id, t1.id)
+        const t2 = ui.addTodo({ title: 'Send updated invoice' })
+        assert.equal(ui.openTodoCount(), 2)
+        assert.equal(ui.aiHasSummary(peopleThreadId), false)
+        assert.equal(ui.listTodos('open').length, 2)
+        assert.equal(t1.thread_id, peopleThreadId)
+
+        const toggled = ui.toggleTodo(t1.id, true)
+        assert.equal(toggled.done, true)
+        assert.equal(ui.openTodoCount(), 1)
+        assert.equal(ui.listTodos('done').length, 1)
+
+        const cleared = ui.clearCompletedTodos()
+        assert.equal(cleared, 1)
+        assert.equal(ui.listTodos('all').length, 1)
+
+        ui.deleteTodo(t2.id)
+        assert.equal(ui.openTodoCount(), 0)
+    })
 })

@@ -226,6 +226,19 @@ const MIGRATIONS: string[] = [
   /* 3 — optional mailbox display label per account */ `
   ALTER TABLE accounts ADD COLUMN label TEXT NOT NULL DEFAULT '';
   `,
+  /* 4 — local to-do items extracted from email summaries or added manually */ `
+  CREATE TABLE todos(
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0,
+    thread_id INTEGER REFERENCES threads(id) ON DELETE SET NULL,
+    thread_subject TEXT,
+    from_email TEXT,
+    created_at INTEGER NOT NULL,
+    done_at INTEGER
+  );
+  CREATE INDEX todos_done ON todos(done, created_at DESC);
+  `,
 ]
 
 let _db: DatabaseSync | null = null

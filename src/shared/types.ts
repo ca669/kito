@@ -146,6 +146,17 @@ export interface AttachmentPreview {
   truncated?: boolean
 }
 
+export interface TodoItem {
+  id: number
+  title: string
+  done: boolean
+  thread_id: number | null
+  thread_subject: string | null
+  from_email: string | null
+  created_at: number
+  done_at: number | null
+}
+
 export interface AttachmentInfo {
   id: number
   message_id: number
@@ -428,6 +439,8 @@ export interface AppSettings {
     cliModel: string
     smartCategorize: boolean
     autoSummaries: boolean
+    autoAnalyzeSenders: string[]
+    autoExtractTodos: boolean
     replyLanguage: 'auto' | 'de' | 'en' | 'pl'
     persona: string
   }
@@ -462,6 +475,7 @@ export type CoreEvent =
   | { type: 'drafts-changed' }
   | { type: 'contacts-changed' }
   | { type: 'calendar-changed' }
+  | { type: 'todos-changed' }
   | { type: 'settings-changed' }
   | { type: 'toast'; level: 'info' | 'error' | 'success'; message: string; action?: { label: string; command: string; args?: unknown } }
   | { type: 'reminder'; threadId: number; subject: string }

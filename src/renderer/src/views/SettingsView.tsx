@@ -995,10 +995,51 @@ function ApiKeyField({
 function AiTab() {
   const [s, set] = useSettings()
   const [status, setStatus] = useState<Awaited<ReturnType<typeof api.aiStatus>> | null>(null)
+  const [senderInput, setSenderInput] = useState('')
+  const [senderSugg, setSenderSugg] = useState<{ email: string; name: string | null }[]>([])
   const toast = useStore((st) => st.toast)
   const load = async () => setStatus(await api.aiStatus())
   useEffect(() => void load(), [])
   const ai = (p: Partial<AppSettings['ai']>) => set({ ai: { ...s.ai, ...p } })
+
+  useEffect(() => {
+    const q = senderInput.trim()
+    if (!q || q.startsWith('@')) {
+      setSenderSugg([])
+      return
+    }
+    const h = setTimeout(() => {
+      void api.suggestContacts(q).then((list) => {
+        const existing = new Set((s.ai.autoAnalyzeSenders || []).map((x) => x.toLowerCase()))
+        setSenderSugg(list.filter((c) => !existing.has(c.email.toLowerCase())).slice(0, 5))
+      }).catch(() => setSenderSugg([]))
+    }, 100)
+    return () => clearTimeout(h)
+  }, [senderInput, s.ai.autoAnalyzeSenders])
+
+  const addAutoSender = (raw: string) => {
+    const clean = raw.trim().toLowerCase()
+    if (!clean) {
+      return
+    }
+    const valid = clean.startsWith('@')
+      ? /^@[^@\s]+\.[^@\s]+$/.test(clean)
+      : /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)
+    if (!valid) {
+      toast({ level: 'error', message: t('Enter an email address or @domain (e.g. anna@company.com or @company.com)') })
+      return
+    }
+    const cur = s.ai.autoAnalyzeSenders || []
+    if (!cur.some((x) => x.toLowerCase() === clean)) {
+      ai({ autoAnalyzeSenders: [...cur, clean] })
+    }
+    setSenderInput('')
+    setSenderSugg([])
+  }
+
+  const removeAutoSender = (entry: string) => {
+    ai({ autoAnalyzeSenders: (s.ai.autoAnalyzeSenders || []).filter((x) => x !== entry) })
+  }
 
   const ollamaOnline = !!status && status.ollamaModels.length > 0
   const providerCards = [
@@ -1241,6 +1282,82 @@ function AiTab() {
               </IconButton>
             </div>
           </Field>
+        </Section>
+      )}
+
+      {s.ai.provider !== 'off' && (
+        <Section
+          title={t('Automatic analysis')}
+          hint={t('Emails from these standard contacts or domains are automatically summarized with AI when they arrive and when opened.')}
+        >
+          <Field
+            label={t('Standard contacts (auto-analyze)')}
+            hint={t('Add an email address (e.g. boss@company.com) or an entire domain (e.g. @company.com).')}
+          >
+            <div className="relative">
+              <div className="flex gap-2">
+                <input
+                  className={cx(inputCls, 'flex-1')}
+                  value={senderInput}
+                  onChange={(e) => setSenderInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      addAutoSender(senderInput)
+                    }
+                  }}
+                  placeholder={t('name@company.com or @company.com')}
+                />
+                <Button size="sm" variant="primary" disabled={!senderInput.trim()} onClick={() => addAutoSender(senderInput)}>
+                  <Plus size={14} /> {t('Add')}
+                </Button>
+              </div>
+              {senderSugg.length > 0 && (
+                <div className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-line bg-surface py-1" style={{ boxShadow: 'var(--shadow)' }}>
+                  {senderSugg.map((c) => (
+                    <button
+                      key={c.email}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault()
+                        addAutoSender(c.email)
+                      }}
+                      className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[12.5px] hover:bg-hover"
+                    >
+                      <span className="truncate font-medium text-fg">{c.name || c.email}</span>
+                      {c.name && <span className="truncate text-[11.5px] text-muted">{c.email}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {(s.ai.autoAnalyzeSenders || []).length > 0 && (
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {(s.ai.autoAnalyzeSenders || []).map((entry) => (
+                  <span
+                    key={entry}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-accent"
+                  >
+                    <span>{entry}</span>
+                    <button
+                      type="button"
+                      title={t('Remove')}
+                      onClick={() => removeAutoSender(entry)}
+                      className="hover:opacity-70"
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </Field>
+          <Toggle
+            checked={!!s.ai.autoExtractTodos}
+            onChange={(v) => ai({ autoExtractTodos: v })}
+            label={t('Automatically add detected to-dos to the To-Do list')}
+            hint={t('When an auto-analyzed email arrives, any action items from its summary are added directly to your Kito To-Do list.')}
+          />
         </Section>
       )}
 

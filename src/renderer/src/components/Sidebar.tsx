@@ -1,5 +1,5 @@
 import {
-  AlarmClock, Archive, Ban, Bell, CalendarDays, ChevronDown, ChevronRight, Clock, Contact, FileEdit, Folder as FolderIcon,
+  AlarmClock, Archive, Ban, Bell, CalendarDays, CheckSquare, ChevronDown, ChevronRight, Clock, Contact, FileEdit, Folder as FolderIcon,
   Inbox, MailCheck, Newspaper, Pin, Plus, RefreshCw, Search, Send, Settings, ShieldQuestion, Sparkles, Trash2, TriangleAlert, Users, Coffee,
 } from 'lucide-react'
 import { type ReactNode, useMemo, useRef, useState } from 'react'
@@ -417,7 +417,7 @@ function AccountBlock({ account, folders, defaultOpen }: { account: Account; fol
 }
 
 export default function Sidebar() {
-  const { accounts, folders, counts, smartFolders, settings, sync, view, setView, server } = useStore()
+  const { accounts, folders, counts, smartFolders, openTodos, settings, sync, view, setView, server } = useStore()
   const syncing = Object.values(sync).some((s) => s.state === 'syncing' || s.state === 'connecting')
   const errors = Object.values(sync).filter((s) => s.state === 'error')
   const c = counts
@@ -512,6 +512,14 @@ export default function Sidebar() {
         <div className="flex items-center justify-between">
           <IconButton title={t('Ask AI about your mail')} active={view === 'ask'} onClick={() => setView('ask')}>
             <Sparkles size={16} />
+          </IconButton>
+          <IconButton title={t('To-Do list')} active={view === 'todos'} onClick={() => setView('todos')} className="relative">
+            <CheckSquare size={16} />
+            {openTodos > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9.5px] font-bold text-accent-fg tabular-nums">
+                {openTodos > 99 ? '99+' : openTodos}
+              </span>
+            )}
           </IconButton>
           <IconButton title={t('Subscriptions')} active={view === 'subscriptions'} onClick={() => setView('subscriptions')}>
             <MailCheck size={16} />

@@ -16,6 +16,7 @@ import { initCore } from '../src/core/boot'
 import { complete, hasOpencodeKey, opencodeModels, setOpencodeKey } from '../src/core/ai/provider'
 import { updateSettings } from '../src/core/settings'
 import { classifyAttachmentPreview, detectForgottenAttachment } from '../src/shared/attachment-guard'
+import { matchesAutoAnalyzeSender, parseSummaryTodos } from '../src/shared/summary-todos'
 
 describe('Pre-Send Attachment Guard (EN / DE / PL)', () => {
     it('detects English attachment phrases when no files are attached', () => {
@@ -153,6 +154,8 @@ describe('OpenCode AI Provider (mocked HTTP server)', () => {
                 cliModel: '',
                 smartCategorize: false,
                 autoSummaries: false,
+                autoAnalyzeSenders: [],
+                autoExtractTodos: false,
                 replyLanguage: 'auto',
                 persona: '',
             },
@@ -293,6 +296,8 @@ process.stdin.on('end', () => {
                 cliModel: 'sonnet',
                 smartCategorize: false,
                 autoSummaries: false,
+                autoAnalyzeSenders: [],
+                autoExtractTodos: false,
                 replyLanguage: 'de',
                 persona: '',
             },
@@ -332,6 +337,8 @@ process.stdin.on('end', () => {
                 cliModel: 'o4-mini',
                 smartCategorize: false,
                 autoSummaries: false,
+                autoAnalyzeSenders: [],
+                autoExtractTodos: false,
                 replyLanguage: 'de',
                 persona: '',
             },
@@ -361,6 +368,8 @@ process.stdin.on('end', () => {
                 cliModel: '',
                 smartCategorize: false,
                 autoSummaries: false,
+                autoAnalyzeSenders: [],
+                autoExtractTodos: false,
                 replyLanguage: 'de',
                 persona: '',
             },
@@ -369,5 +378,45 @@ process.stdin.on('end', () => {
             () => complete({ provider: 'cli', system: 's', messages: [{ role: 'user', content: 'hi' }] }),
             /was not found/i,
         )
+    })
+})
+
+describe('Summary To-Do parser (EN / DE / PL)', () => {
+    it('extracts German single-line and bulleted Zu erledigen items', () => {
+        const md = `**Kurz gesagt:** Videokonferenz zu Odena im Januar.
+**Wichtige Punkte:**
+- Pascal hat Interesse.
+**Zu erledigen:**
+Ralf und Benedict um Rückmeldung zum 15. Januar bitten; anschließend Uhrzeit abstimmen.`
+        const parsed = parseSummaryTodos(md)
+        assert.match(parsed.body, /Kurz gesagt/)
+        assert.doesNotMatch(parsed.body, /Zu erledigen/)
+        assert.deepEqual(parsed.todos, [
+            'Ralf und Benedict um Rückmeldung zum 15. Januar bitten; anschließend Uhrzeit abstimmen.',
+        ])
+    })
+
+    it('extracts English and Polish bullet lists and filters out Nothing/Nichts/Brak', () => {
+        const en = `**In short:** Contract ready.\n**To do:**\n- Sign PDF by Friday\n- Reply to Anna`
+        assert.deepEqual(parseSummaryTodos(en).todos, ['Sign PDF by Friday', 'Reply to Anna'])
+
+        const emptyDe = `**Kurz gesagt:** Info.\n**Zu erledigen:** Nichts.`
+        assert.deepEqual(parseSummaryTodos(emptyDe).todos, [])
+
+        const emptyEn = `**In short:** Newsletter.\n**To do:**\n- Nothing`
+        assert.deepEqual(parseSummaryTodos(emptyEn).todos, [])
+
+        const pl = `**W skrócie:** Faktura.\n**Do zrobienia:**\n1. Opłacić fakturę do piątku`
+        assert.deepEqual(parseSummaryTodos(pl).todos, ['Opłacić fakturę do piątku'])
+    })
+
+    it('matches auto-analyze standard contacts by exact email or @domain', () => {
+        const list = ['samuel@odena.de', '@prochorus.de']
+        assert.equal(matchesAutoAnalyzeSender('Samuel@Odena.DE', list), true)
+        assert.equal(matchesAutoAnalyzeSender('alice@prochorus.de', list), true)
+        assert.equal(matchesAutoAnalyzeSender('bob@sub.prochorus.de', list), true)
+        assert.equal(matchesAutoAnalyzeSender('stranger@other.de', list), false)
+        assert.equal(matchesAutoAnalyzeSender('evilprochorus.de', list), false)
+        assert.equal(matchesAutoAnalyzeSender(null, list), false)
     })
 })

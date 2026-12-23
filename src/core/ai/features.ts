@@ -2,6 +2,7 @@
 // smart categorisation and "ask my inbox". Works with Ollama or Claude (see provider.ts).
 import crypto from 'node:crypto'
 import { dateLocale, getLang, t } from '../../shared/i18n'
+import { parseSummaryTodos } from '../../shared/summary-todos'
 import type { AiResult, Category } from '../../shared/types'
 import { all, get, now, parseJson, run, type Row } from '../db'
 import { getAccount } from '../accounts'
@@ -9,6 +10,7 @@ import { htmlToText, stripQuoted } from '../mime'
 import { searchMessages } from '../search'
 import { getSettings } from '../settings'
 import { sync } from '../sync'
+import { addTodo, listTodos } from '../todos'
 import { complete, parseJsonLoose } from './provider'
 
 const fmt = (ts: number) => new Date(ts).toLocaleString(dateLocale(), { timeZone: getSettings().timeZone, dateStyle: 'medium', timeStyle: 'short' })
@@ -111,11 +113,25 @@ function cacheSet(key: string, value: string): void {
   run('INSERT INTO ai_cache(key, value, created_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, created_at = excluded.created_at', key, value, now())
 }
 
+export function hasCachedSummary(threadId: number): boolean {
+  const row = get<{ key: string }>(
+    'SELECT key FROM ai_cache WHERE key LIKE ? LIMIT 1',
+    `summary:${threadId}:%`,
+  )
+  return Boolean(row)
+}
+
 export async function summarizeThread(threadId: number, opts: { force?: boolean; onDelta?: (t: string) => void } = {}): Promise<AiResult> {
   const tr = await threadTranscript(threadId)
   const key = `summary:${threadId}:${tr.lastId}:${getSettings().ai.provider}:${getSettings().ai.replyLanguage}:${getLang()}`
   if (!opts.force) {
-    const cached = cacheGet(key)
+    const cached =
+      cacheGet(key) ??
+      get<{ value: string }>(
+        'SELECT value FROM ai_cache WHERE key LIKE ? ORDER BY created_at DESC LIMIT 1',
+        `summary:${threadId}:${tr.lastId}:%`,
+      )?.value ??
+      null
     if (cached) return { text: cached, provider: 'cache', model: '', cached: true }
   }
   const langInstruction = uiLanguageRule('summary')
@@ -123,7 +139,7 @@ export async function summarizeThread(threadId: number, opts: { force?: boolean;
     system: baseSystem(`You summarize email conversations. ${langInstruction} Format:
 **${t('In short')}:** 1–2 sentences.
 **${t('Key points')}:** 2–5 bullet points (who, what, numbers, dates, amounts).
-**${t('To do')}:** concrete actions for the user, with deadlines ${t('(or “Nothing”)')}.
+**${t('To do')}:** concrete actions for the user as bullet points (- …), with deadlines if any; omit this section or write "${t('Nothing')}" if no action is required.
 No preamble and do not repeat the subject.`),
     messages: [{ role: 'user', content: `Summarize this conversation (${langInstruction}):\n\n${tr.text}` }],
     maxTokens: 1200,
@@ -132,6 +148,51 @@ No preamble and do not repeat the subject.`),
   })
   cacheSet(key, r.text)
   return r
+}
+
+const autoAnalyzeInFlight = new Set<number>()
+
+/** Background auto-analysis for configured standard contacts: summarizes thread and optionally adds extracted to-dos. */
+export async function autoAnalyzeThread(threadId: number): Promise<{ summarized: boolean; todosAdded: number }> {
+  const s = getSettings().ai
+  if (s.provider === 'off' || autoAnalyzeInFlight.has(threadId)) {
+    return { summarized: false, todosAdded: 0 }
+  }
+  autoAnalyzeInFlight.add(threadId)
+  try {
+    const res = await summarizeThread(threadId)
+    let todosAdded = 0
+    if (s.autoExtractTodos) {
+      const parsed = parseSummaryTodos(res.text)
+      if (parsed.todos.length > 0) {
+        const existing = new Set(
+          listTodos('all')
+            .filter((it) => it.thread_id === threadId)
+            .map((it) => it.title.trim().toLowerCase()),
+        )
+        const meta = get<{ subject: string | null; from_email: string | null }>(
+          'SELECT subject, from_email FROM messages WHERE thread_id = ? AND hidden = 0 ORDER BY date DESC LIMIT 1',
+          threadId,
+        )
+        for (const item of parsed.todos) {
+          if (existing.has(item.trim().toLowerCase())) {
+            continue
+          }
+          existing.add(item.trim().toLowerCase())
+          addTodo({
+            title: item,
+            thread_id: threadId,
+            thread_subject: meta?.subject ?? null,
+            from_email: meta?.from_email ?? null,
+          })
+          todosAdded++
+        }
+      }
+    }
+    return { summarized: true, todosAdded }
+  } finally {
+    autoAnalyzeInFlight.delete(threadId)
+  }
 }
 
 export type ReplyTone = 'auto' | 'formal' | 'friendly' | 'short' | 'detailed'

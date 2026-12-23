@@ -1,10 +1,13 @@
 // Mail rules (Spark "Workflows" without the cloud): conditions on new incoming mail → actions.
 import { t } from '../shared/i18n'
+import { matchesAutoAnalyzeSender } from '../shared/summary-todos'
 import type { Category, Rule, RuleAction, RuleCondition } from '../shared/types'
 import * as A from './actions'
+import { autoAnalyzeThread } from './ai/features'
 import { all, get, insert, inList, now, parseJson, type Row, run, update } from './db'
 import { bus, log } from './events'
 import { record } from './history'
+import { getSettings } from './settings'
 import { contactOverride } from './smart'
 
 export function rowToRule(r: Row): Rule {
@@ -154,6 +157,8 @@ export function processNewMessages(accountId: number, ids: number[], initial: bo
     ...ids,
   )
   const rules = listRules().filter((r) => r.enabled)
+  const aiSettings = getSettings().ai
+  const autoThreads = new Set<number>()
   const notify: number[] = []
   const suppressed = new Set<number>()
   for (const m of rows) {
@@ -189,8 +194,19 @@ export function processNewMessages(accountId: number, ids: number[], initial: bo
       }
     }
     if (!initial && !m.seen && !suppressed.has(m.id)) notify.push(m.id)
+    if (
+      !initial &&
+      !suppressed.has(m.id) &&
+      aiSettings.provider !== 'off' &&
+      (aiSettings.autoSummaries || matchesAutoAnalyzeSender(m.from_email, aiSettings.autoAnalyzeSenders))
+    ) {
+      autoThreads.add(m.thread_id)
+    }
   }
   if (notify.length) bus.emitEvent({ type: 'new-mail', accountId, messageIds: notify })
+  for (const tid of autoThreads) {
+    void autoAnalyzeThread(tid).catch((e) => log('ai', 'auto-analyze failed', (e as Error).message))
+  }
   return { notify }
 }
 

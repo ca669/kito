@@ -1,12 +1,13 @@
 import {
-  AlarmClock, Archive, ArrowLeft, BellOff, CalendarCheck, CalendarX, Check, CheckSquare, ChevronDown, Clock, Coffee, Download, Eye, FileText, FolderInput,
+  AlarmClock, Archive, ArrowLeft, BellOff, Bookmark, CalendarCheck, CalendarX, Check, CheckSquare, ChevronDown, Clock, Coffee, Download, ExternalLink, Eye, FileText, FolderInput,
   Forward, Image as ImageIcon, Languages, Lock, Mail, MoreHorizontal, Paperclip, Pin, PinOff, Reply, ReplyAll, ShieldAlert, ShieldCheck, ShieldX, Sparkles,
   Star, StickyNote, Trash2, TriangleAlert, Undo2, X, Code2, Inbox,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PgpInspectResult } from '../../../core/pgp'
 import { classifyAttachmentPreview } from '../../../shared/attachment-guard'
-import type { AttachmentInfo, MessageView, ThreadView as TV } from '../../../shared/types'
+import { matchesAutoAnalyzeSender, parseSummaryTodos } from '../../../shared/summary-todos'
+import type { AttachmentInfo, MessageView, ThreadSummary, ThreadView as TV } from '../../../shared/types'
 import { formatWhen } from '../../../shared/when'
 import { api, errorText, stream } from '../lib/api'
 import { displayName, fileSize, fullDate, listDate, mdToHtml } from '../lib/format'
@@ -451,8 +452,15 @@ export default function ThreadView() {
       setOpenIds(toOpen)
       const sender = tv.thread.from.email
       const always = (await api.getKV(`allowImages:${sender}`, false)) as boolean
-      const mode = useStore.getState().settings?.loadRemoteImages || 'contacts'
+      const st = useStore.getState().settings
+      const mode = st?.loadRemoteImages || 'contacts'
       setAllowRemote(mode === 'always' || always || (mode === 'contacts' && !tv.thread.is_new_sender && tv.thread.category === 'people'))
+      const shouldAuto =
+        Boolean(st) &&
+        st!.ai.provider !== 'off' &&
+        (st!.ai.autoSummaries || matchesAutoAnalyzeSender(sender, st!.ai.autoAnalyzeSenders))
+      const alreadySummarized = shouldAuto ? true : await api.aiHasSummary(tv.thread.thread_id).catch(() => false)
+      setSummaryFor(alreadySummarized ? tv.thread.thread_id : null)
       // long conversations jump to the newest message; short ones keep the header (subject, banners) in view
       if (msgs.length > 2) setTimeout(() => scrollRef.current?.querySelector(`#msg-${[...toOpen].pop()}`)?.scrollIntoView({ block: 'start' }), 50)
       else scrollRef.current?.scrollTo({ top: 0 })
@@ -583,7 +591,7 @@ export default function ThreadView() {
               {thread.labels.map((l) => <span key={l} className="rounded-full bg-surface px-2 py-0.5 text-muted ring-1 ring-line/80">{l}</span>)}
             </div>
           </div>
-          {summaryFor === thread.thread_id && <AutoSummary threadId={thread.thread_id} onClose={() => setSummaryFor(null)} />}
+          {summaryFor === thread.thread_id && <AutoSummary thread={thread} onClose={() => setSummaryFor(null)} />}
           {(thread.note || s.noteEditingFor === thread.thread_id) && (
             <ThreadNoteCard
               threadId={thread.thread_id}
@@ -662,10 +670,28 @@ export default function ThreadView() {
   )
 }
 
-function AutoSummary({ threadId, onClose }: { threadId: number; onClose: () => void }) {
+function AutoSummary({ thread, onClose }: { thread: ThreadSummary; onClose: () => void }) {
+  const threadId = thread.thread_id
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(true)
-  const toast = useStore((s) => s.toast)
+  const [added, setAdded] = useState<Record<string, number>>({})
+  const { toast, setView } = useStore()
+
+  const syncAdded = useCallback(async () => {
+    try {
+      const all = await api.listTodos('all')
+      const map: Record<string, number> = {}
+      for (const it of all) {
+        if (it.thread_id === threadId) {
+          map[it.title.trim().toLowerCase()] = it.id
+        }
+      }
+      setAdded(map)
+    } catch {
+      /* ignore */
+    }
+  }, [threadId])
+
   const run = useCallback(async (force: boolean) => {
     setBusy(true)
     setText('')
@@ -677,10 +703,51 @@ function AutoSummary({ threadId, onClose }: { threadId: number; onClose: () => v
       onClose()
     }
     setBusy(false)
-  }, [threadId])
+    void syncAdded()
+  }, [threadId, syncAdded])
+
   useEffect(() => {
     void run(false)
-  }, [threadId])
+    return window.octo.on('core-event', (ev: { type: string }) => {
+      if (ev.type === 'todos-changed') {
+        void syncAdded()
+      }
+    })
+  }, [run, syncAdded])
+
+  const parsed = useMemo(() => (busy ? { body: text, todos: [] } : parseSummaryTodos(text)), [text, busy])
+
+  const toggleAddTodo = async (item: string) => {
+    const key = item.trim().toLowerCase()
+    const existingId = added[key]
+    try {
+      if (existingId) {
+        await api.deleteTodo(existingId)
+        setAdded((prev) => {
+          const next = { ...prev }
+          delete next[key]
+          return next
+        })
+        toast({ level: 'info', message: t('Removed from To-Do list') })
+      } else {
+        const created = await api.addTodo({
+          title: item,
+          thread_id: thread.thread_id,
+          thread_subject: thread.subject,
+          from_email: thread.from.email,
+        })
+        setAdded((prev) => ({ ...prev, [key]: created.id }))
+        toast({
+          level: 'success',
+          message: t('Added to To-Do list'),
+          action: { label: t('Open'), run: () => setView('todos') },
+        })
+      }
+    } catch (e) {
+      toast({ level: 'error', message: errorText(e) })
+    }
+  }
+
   return (
     <div className="anim-in mb-3 rounded-xl border border-accent/30 bg-accent-soft/50 px-4 py-3">
       <div className="mb-1 flex items-center gap-1.5 text-[12.5px] font-semibold text-accent">
@@ -689,7 +756,77 @@ function AutoSummary({ threadId, onClose }: { threadId: number; onClose: () => v
         {!busy && <button className="font-normal hover:underline" onClick={() => void run(true)}>{t('Refresh')}</button>}
         <button onClick={onClose}><X size={14} /></button>
       </div>
-      <div className="ai-text selectable text-[13.5px] leading-relaxed" dangerouslySetInnerHTML={{ __html: mdToHtml(text || '…') }} />
+      <div
+        className="ai-text selectable text-[13.5px] leading-relaxed"
+        dangerouslySetInnerHTML={{ __html: mdToHtml(parsed.body || text || '…') }}
+      />
+      {!busy && parsed.todos.length > 0 && (
+        <div className="mt-3 border-t border-accent/20 pt-2.5">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-fg">
+            <CheckSquare size={13} className="text-accent" />
+            <span>{t('To do')}</span>
+            <span className="font-normal text-muted">· {t('Mark to add to your To-Do list')}</span>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {parsed.todos.map((item) => {
+              const isAdded = Boolean(added[item.trim().toLowerCase()])
+              return (
+                <div
+                  key={item}
+                  className={cx(
+                    'group flex items-start gap-2.5 rounded-lg border px-2.5 py-1.5 transition-colors',
+                    isAdded
+                      ? 'border-accent/40 bg-accent-soft/70'
+                      : 'border-line/80 bg-surface/80 hover:border-accent/40',
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => void toggleAddTodo(item)}
+                    title={isAdded ? t('Remove from To-Do list') : t('Add to To-Do list')}
+                    className={cx(
+                      'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors',
+                      isAdded
+                        ? 'text-accent'
+                        : 'text-faint hover:bg-hover hover:text-accent',
+                    )}
+                  >
+                    <Bookmark size={14} className={isAdded ? 'fill-current' : ''} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void toggleAddTodo(item)}
+                    className="min-w-0 flex-1 text-left text-[13px] leading-snug text-fg"
+                  >
+                    {item}
+                  </button>
+                  {isAdded && (
+                    <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-medium text-accent ring-1 ring-accent/25">
+                      {t('In To-Do')}
+                    </span>
+                  )}
+                  <IconButton
+                    size="sm"
+                    title={t('Send to task integration…')}
+                    onClick={() =>
+                      useStore.setState({
+                        taskFor: {
+                          threadId: thread.thread_id,
+                          subject: item,
+                          from: thread.from.name ? `${thread.from.name} <${thread.from.email}>` : thread.from.email,
+                          snippet: thread.subject ? `${t('From email:')} ${thread.subject}` : '',
+                        },
+                      })
+                    }
+                  >
+                    <ExternalLink size={13} />
+                  </IconButton>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

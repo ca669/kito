@@ -24,6 +24,7 @@ const SettingsView = lazy(() => import('./views/SettingsView'))
 const CalendarView = lazy(() => import('./views/CalendarView'))
 const ContactsView = lazy(() => import('./views/ContactsView'))
 const SubscriptionsView = lazy(() => import('./views/SubscriptionsView'))
+const TodosView = lazy(() => import('./views/TodosView'))
 
 function isTyping(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null
@@ -105,6 +106,7 @@ function useShortcuts() {
           st.setMailbox(map[key])
         } else if (key === 'c') st.setView('calendar')
         else if (key === 'u') st.setView('subscriptions')
+        else if (key === 'o') st.setView('todos')
         return
       }
       switch (key) {
@@ -335,6 +337,7 @@ function MainApp() {
             {view === 'calendar' && <CalendarView />}
             {view === 'contacts' && <ContactsView />}
             {view === 'subscriptions' && <SubscriptionsView />}
+            {view === 'todos' && <TodosView />}
           </Suspense>
           {view === 'ask' && <AskView />}
         </ViewErrorBoundary>

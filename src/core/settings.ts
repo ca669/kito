@@ -38,6 +38,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     cliModel: '',
     smartCategorize: false,
     autoSummaries: false,
+    autoAnalyzeSenders: [],
+    autoExtractTodos: false,
     replyLanguage: 'auto',
     persona: '',
   },

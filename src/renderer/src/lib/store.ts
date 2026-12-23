@@ -7,7 +7,7 @@ import { api, errorText } from './api'
 import { syncLanguage } from './lang'
 import { isNarrow } from './narrow'
 
-export type View = 'mail' | 'calendar' | 'contacts' | 'settings' | 'ask' | 'subscriptions'
+export type View = 'mail' | 'calendar' | 'contacts' | 'settings' | 'ask' | 'subscriptions' | 'todos'
 
 export interface Toast {
   id: number
@@ -43,6 +43,7 @@ interface State {
   settings: AppSettings | null
   counts: Counts | null
   smartFolders: SmartFolder[]
+  openTodos: number
   sync: Record<number, SyncStatus>
   mailbox: MailboxRef
   accountFilter: number | null
@@ -109,6 +110,7 @@ export const useStore = create<State>((set, get) => ({
   settings: null,
   counts: null,
   smartFolders: [],
+  openTodos: 0,
   sync: {},
   mailbox: { kind: 'smart' },
   accountFilter: null,
@@ -134,7 +136,15 @@ export const useStore = create<State>((set, get) => ({
   server: null,
 
   async boot() {
-    const [settings, accounts, platform] = await Promise.all([api.getSettings(), api.listAccounts(), api.platform()])
+    let settings: AppSettings
+    let accounts: Account[]
+    let platform: { os: string; secretStore: string }
+    try {
+      ;[settings, accounts, platform] = await Promise.all([api.getSettings(), api.listAccounts(), api.platform()])
+    } catch {
+      await new Promise((r) => setTimeout(r, 500))
+      ;[settings, accounts, platform] = await Promise.all([api.getSettings(), api.listAccounts(), api.platform()])
+    }
     // the language is applied before the UI loads: reload if the saved choice was out of date
     if (syncLanguage(settings.language)) return location.reload()
     set({ settings, accounts, secretStore: platform.secretStore })
@@ -143,7 +153,7 @@ export const useStore = create<State>((set, get) => ({
     applyTheme(settings)
     await get().refreshMeta()
     await get().refreshList()
-    const statuses = await api.syncStatus()
+    const statuses = await api.syncStatus().catch(() => [])
     set({ sync: Object.fromEntries(statuses.map((s) => [s.account_id, s])), ready: true })
 
     window.octo.on('core-event', (ev: CoreEvent) => {
@@ -176,6 +186,9 @@ export const useStore = create<State>((set, get) => ({
         case 'contacts-changed':
           void get().refreshList(true)
           break
+        case 'todos-changed':
+          void api.openTodoCount().then((openTodos) => set({ openTodos })).catch(() => undefined)
+          break
         case 'server-connection':
           set({ server: { url: ev.url, online: ev.online } })
           if (ev.online) {
@@ -200,8 +213,14 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async refreshMeta() {
-    const [counts, folders, smartFolders, accounts] = await Promise.all([api.counts(), api.listFolders(), api.listSmartFolders(), api.listAccounts()])
-    set({ counts, folders, smartFolders, accounts })
+    const [counts, folders, smartFolders, accounts, openTodos] = await Promise.all([
+      api.counts(),
+      api.listFolders(),
+      api.listSmartFolders(),
+      api.listAccounts(),
+      api.openTodoCount(),
+    ])
+    set({ counts, folders, smartFolders, accounts, openTodos })
   },
 
   async refreshList(keep = false) {

@@ -234,6 +234,46 @@ const dict: Dictionary = {
     'CLI binary “{bin}” was not found. Install it or set its path in Settings → AI.':
       'Nie znaleziono programu CLI „{bin}”. Zainstaluj go lub podaj ścieżkę w Ustawieniach → AI.',
     'Unknown error': 'Nieznany błąd',
+    Nothing: 'Nic',
+    'To-Do list': 'Lista zadań',
+    'Open to-do list': 'Otwórz listę zadań',
+    '{n} completed': '{n} ukończonych',
+    'Clear completed': 'Usuń ukończone',
+    'Add a to-do…': 'Dodaj zadanie…',
+    Completed: 'Ukończone',
+    'No open to-dos': 'Brak otwartych zadań',
+    'No to-dos here': 'Brak zadań',
+    'Add tasks above or click the checkbox next to any action item in an AI email summary.':
+      'Dodaj zadania powyżej lub zaznacz punkt w podsumowaniu AI wiadomości.',
+    'Mark as open': 'Oznacz jako otwarte',
+    'Mark as done': 'Oznacz jako ukończone',
+    'Open conversation': 'Otwórz wątek',
+    'Send to task integration…': 'Wyślij do integracji zadań…',
+    'From email:': 'Z wiadomości:',
+    'Removed from To-Do list': 'Usunięto z listy zadań',
+    'Added to To-Do list': 'Dodano do listy zadań',
+    'Mark to add to your To-Do list': 'Zaznacz, aby dodać do listy zadań',
+    'Remove from To-Do list': 'Usuń z listy zadań',
+    'Add to To-Do list': 'Dodaj do listy zadań',
+    'In To-Do': 'Na liście',
+    'Enter an email address or @domain (e.g. anna@company.com or @company.com)':
+      'Podaj adres e-mail lub @domenę (np. anna@firma.pl lub @firma.pl)',
+    'Automatic analysis': 'Automatyczna analiza',
+    'Emails from these standard contacts or domains are automatically summarized with AI when they arrive and when opened.':
+      'Wiadomości od tych kontaktów lub domen są automatycznie podsumowywane przez AI po odebraniu i otwarciu.',
+    'Standard contacts (auto-analyze)': 'Domyślne kontakty (auto-analiza)',
+    'Add an email address (e.g. boss@company.com) or an entire domain (e.g. @company.com).':
+      'Dodaj adres e-mail (np. szef@firma.pl) lub całą domenę (np. @firma.pl).',
+    'name@company.com or @company.com': 'imie@firma.pl lub @firma.pl',
+    'Automatically add detected to-dos to the To-Do list':
+      'Automatycznie dodawaj wykryte zadania do listy zadań',
+    'When an auto-analyzed email arrives, any action items from its summary are added directly to your Kito To-Do list.':
+      'Gdy nadejdzie automatycznie analizowana wiadomość, wykryte zadania trafią bezpośrednio na Twoją listę zadań w Kito.',
+    'Enabled automatic AI analysis for {email}': 'Włączono automatyczną analizę AI dla {email}',
+    'Disabled automatic AI analysis for {email}': 'Wyłączono automatyczną analizę AI dla {email}',
+    'Auto-analyze mail with AI': 'Automatycznie analizuj wiadomości (AI)',
+    'Automatically summarize incoming and opened messages from this contact.':
+      'Automatycznie podsumowuj przychodzące i otwierane wiadomości od tego kontaktu.',
     'Choose from models returned by the OpenCode API or type any model ID below.':
       'Wybierz model z listy OpenCode API lub wpisz dowolne ID modelu poniżej.',
     'Custom model ID (e.g. big-pickle, gpt-5.2, claude-sonnet-4-5)':
@@ -283,6 +323,16 @@ const dict: Dictionary = {
       '{n} wiadomość',
       '{n} wiadomości',
       '{n} wiadomości',
+    ],
+    '{n} open task': [
+      '{n} otwarte zadanie',
+      '{n} otwarte zadania',
+      '{n} otwartych zadań',
+    ],
+    'Cleared {n} completed to-do': [
+      'Usunięto {n} ukończone zadanie',
+      'Usunięto {n} ukończone zadania',
+      'Usunięto {n} ukończonych zadań',
     ],
   },
 }

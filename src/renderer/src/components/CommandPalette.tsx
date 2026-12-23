@@ -54,6 +54,7 @@ export default function CommandPalette() {
       { id: 'sync', label: t('Sync now'), keywords: 'pobierz odswiez fetch refresh', group: t('General'), run: () => void api.syncNow() },
       { id: 'cal', label: t('Open calendar'), keywords: 'calendar wydarzenia spotkania', group: t('General'), run: () => st.setView('calendar') },
       { id: 'subs', label: t('Open subscriptions'), hint: 'G U', keywords: 'subscriptions newsletters unsubscribe mailing lists subskrypcje abos', group: t('General'), run: () => st.setView('subscriptions') },
+      { id: 'todos', label: t('Open to-do list'), hint: 'G O', keywords: 'todo tasks aufgaben zadania checklist', group: t('General'), run: () => st.setView('todos') },
       { id: 'contacts', label: t('Open contacts'), keywords: 'contacts ludzie adresy', group: t('General'), run: () => st.setView('contacts') },
       { id: 'shortcuts', label: t('Keyboard shortcuts'), hint: '?', keywords: 'shortcuts keys hotkeys skroty tastenkuerzel', group: t('General'), run: () => useStore.setState({ shortcutsOpen: true }) },
       { id: 'settings', label: t('Settings'), keywords: 'preferences opcje settings', group: t('General'), run: () => st.setView('settings') },

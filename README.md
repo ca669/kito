@@ -6,7 +6,7 @@
 
 ### A fast, local-first desktop mail client with Smart Inbox, OpenPGP, task integrations, AI, calendar, and your own home server.
 
-[![Version](https://img.shields.io/badge/version-0.5.1-2563eb?style=flat-square)](package.json)
+[![Version](https://img.shields.io/badge/version-0.6.0-2563eb?style=flat-square)](package.json)
 [![MIT license](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](LICENSE)
 [![macOS · Windows · Linux](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-18181b?style=flat-square)](#install)
 [![Languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Deutsch%20%C2%B7%20Polski-27272a?style=flat-square)](#features)
@@ -101,7 +101,7 @@ Kito speaks **English, German, and Polish** (follows your OS language automatica
 </div>
 
 - Works **100% locally with [Ollama](https://ollama.com)**, with **[OpenCode](https://opencode.ai) Inference API** (`opencode.ai/inference/openai/v1`, live model discovery & streaming), with **Claude** using your own API key, or experimentally via your locally installed **Claude Code / Codex CLI** (runs headless in an empty temp folder with tools disabled — note that you are responsible for complying with your CLI provider’s Terms of Service and subscription rules).
-- Thread summaries, reply drafts in your persona/voice, rewrite / shorten / change tone, translate, quick replies, write from a prompt, and **Ask AI** across your entire mailbox with clickable message citations.
+- Thread summaries with **interactive To-Do markers** (one click to bookmark action items into Kito's built-in local **To-Do list** `G` → `O` or send to Jira/GitHub/Linear/Reminders/Todoist), **automatic AI analysis for standard contacts & `@domains`**, reply drafts in your persona/voice, rewrite / shorten / change tone, translate, quick replies, write from a prompt, and **Ask AI** across your entire mailbox with clickable message citations.
 
 ### Home Server *(optional)*
 - Run `kito serve` on a Raspberry Pi, NAS, old laptop, or Docker container for 24/7 scheduled sending, snooze wake-ups, reminders, and a mobile-friendly web UI — no vendor cloud required.

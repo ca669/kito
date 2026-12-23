@@ -241,6 +241,46 @@ export default {
     'CLI binary “{bin}” was not found. Install it or set its path in Settings → AI.':
       'CLI-Programm „{bin}“ wurde nicht gefunden. Installiere es oder hinterlege den Pfad unter Einstellungen → AI.',
     'Unknown error': 'Unbekannter Fehler',
+    Nothing: 'Nichts',
+    'To-Do list': 'To-Do-Liste',
+    'Open to-do list': 'To-Do-Liste öffnen',
+    '{n} completed': '{n} erledigt',
+    'Clear completed': 'Erledigte entfernen',
+    'Add a to-do…': 'Aufgabe hinzufügen…',
+    Completed: 'Erledigt',
+    'No open to-dos': 'Keine offenen Aufgaben',
+    'No to-dos here': 'Keine Aufgaben hier',
+    'Add tasks above or click the checkbox next to any action item in an AI email summary.':
+      'Füge oben Aufgaben hinzu oder hake einen Punkt in einer KI-Mailzusammenfassung ab.',
+    'Mark as open': 'Als offen markieren',
+    'Mark as done': 'Als erledigt markieren',
+    'Open conversation': 'Unterhaltung öffnen',
+    'Send to task integration…': 'An Aufgaben-Integration senden…',
+    'From email:': 'Aus E-Mail:',
+    'Removed from To-Do list': 'Aus To-Do-Liste entfernt',
+    'Added to To-Do list': 'Zur To-Do-Liste hinzugefügt',
+    'Mark to add to your To-Do list': 'Markieren zum Hinzufügen zur To-Do-Liste',
+    'Remove from To-Do list': 'Aus To-Do-Liste entfernen',
+    'Add to To-Do list': 'Zur To-Do-Liste hinzufügen',
+    'In To-Do': 'In To-Do',
+    'Enter an email address or @domain (e.g. anna@company.com or @company.com)':
+      'Gib eine E-Mail-Adresse oder @Domain ein (z. B. anna@firma.de oder @firma.de)',
+    'Automatic analysis': 'Automatische Auswertung',
+    'Emails from these standard contacts or domains are automatically summarized with AI when they arrive and when opened.':
+      'E-Mails dieser Standardkontakte oder Domains werden beim Eingang und beim Öffnen automatisch mit KI ausgewertet.',
+    'Standard contacts (auto-analyze)': 'Standardkontakte (automatisch auswerten)',
+    'Add an email address (e.g. boss@company.com) or an entire domain (e.g. @company.com).':
+      'Füge eine E-Mail-Adresse (z. B. chef@firma.de) oder eine ganze Domain (z. B. @firma.de) hinzu.',
+    'name@company.com or @company.com': 'name@firma.de oder @firma.de',
+    'Automatically add detected to-dos to the To-Do list':
+      'Erkannte Aufgaben automatisch zur To-Do-Liste hinzufügen',
+    'When an auto-analyzed email arrives, any action items from its summary are added directly to your Kito To-Do list.':
+      'Wenn eine automatisch ausgewertete E-Mail eintrifft, werden erkannte To-Dos direkt in deine Kito-To-Do-Liste übernommen.',
+    'Enabled automatic AI analysis for {email}': 'Automatische KI-Auswertung für {email} aktiviert',
+    'Disabled automatic AI analysis for {email}': 'Automatische KI-Auswertung für {email} deaktiviert',
+    'Auto-analyze mail with AI': 'Mails automatisch mit KI auswerten',
+    'Automatically summarize incoming and opened messages from this contact.':
+      'Eingehende und geöffnete Nachrichten dieses Kontakts automatisch zusammenfassen.',
     'Choose from models returned by the OpenCode API or type any model ID below.':
       'Wähle ein Modell aus der OpenCode-API oder gib unten eine beliebige Modell-ID ein.',
     'Custom model ID (e.g. big-pickle, gpt-5.2, claude-sonnet-4-5)':
@@ -289,6 +329,16 @@ export default {
       '{n} Nachricht',
       '{n} Nachrichten',
       '{n} Nachrichten',
+    ],
+    '{n} open task': [
+      '{n} offene Aufgabe',
+      '{n} offene Aufgaben',
+      '{n} offene Aufgaben',
+    ],
+    'Cleared {n} completed to-do': [
+      '{n} erledigte Aufgabe entfernt',
+      '{n} erledigte Aufgaben entfernt',
+      '{n} erledigte Aufgaben entfernt',
     ],
   },
 } satisfies Dictionary

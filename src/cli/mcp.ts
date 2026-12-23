@@ -357,6 +357,73 @@ export async function runMcp(): Promise<void> {
     return ok('Response sent.')
   }))
 
+  server.registerTool('todos_list', {
+    description: 'List local Kito to-do items (from AI email summaries or added manually).',
+    inputSchema: { filter: z.enum(['open', 'done', 'all']).optional() },
+  }, wrap(({ filter = 'open' }: { filter?: 'open' | 'done' | 'all' }) => ok({
+    open_count: svc.openTodoCount(),
+    items: svc.listTodos(filter).map((it) => ({
+      ...it,
+      thread: it.thread_id ? `t${it.thread_id}` : null,
+      created_at: fmtTime(it.created_at),
+      done_at: it.done_at ? fmtTime(it.done_at) : null,
+    })),
+  })))
+
+  server.registerTool('todo_add', {
+    description: 'Add a new item to the local Kito to-do list, optionally linked to a thread (tID or numeric ID). Requires "triage" access.',
+    inputSchema: { title: z.string().min(1), thread_id: z.union([z.number(), z.string()]).optional() },
+  }, wrap(({ title, thread_id }: { title: string; thread_id?: number | string }) => {
+    let tid: number | null = null
+    let subject: string | null = null
+    let fromEmail: string | null = null
+    if (thread_id !== undefined) {
+      const m = String(thread_id).trim().match(/^t?(\d+)$/i)
+      if (m) {
+        tid = Number(m[1])
+        const tv = svc.getThread(tid)
+        if (tv) {
+          subject = tv.thread.subject || null
+          fromEmail = tv.thread.from?.email || null
+        }
+      }
+    }
+    const created = svc.addTodo({ title, thread_id: tid, thread_subject: subject, from_email: fromEmail })
+    return ok({ ...created, created_at: fmtTime(created.created_at) })
+  }))
+
+  server.registerTool('todo_toggle', {
+    description: 'Mark a Kito to-do item as done or open. Requires "triage" access.',
+    inputSchema: { id: z.number().int(), done: z.boolean().optional() },
+  }, wrap(({ id, done }: { id: number; done?: boolean }) => {
+    const updated = svc.toggleTodo(id, done)
+    return ok({ ...updated, created_at: fmtTime(updated.created_at), done_at: updated.done_at ? fmtTime(updated.done_at) : null })
+  }))
+
+  server.registerTool('todo_delete', {
+    description: 'Delete a Kito to-do item by ID. Requires "triage" access.',
+    inputSchema: { id: z.number().int() },
+  }, wrap(({ id }: { id: number }) => (svc.deleteTodo(id), ok('Deleted.'))))
+
+  server.registerTool('thread_note', {
+    description: 'Set or clear a private local note on a conversation thread (pass empty string or null to clear). Requires "triage" access.',
+    inputSchema: { thread_id: z.union([z.number(), z.string()]), note: z.string().nullable() },
+  }, wrap(({ thread_id, note }: { thread_id: number | string; note: string | null }) => {
+    const m = String(thread_id).trim().match(/^t?(\d+)$/i)
+    if (!m) {
+      throw new Error(`Invalid thread_id: ${thread_id}`)
+    }
+    const r = svc.setThreadNote(Number(m[1]), note)
+    return ok({ ok: true, thread: `t${m[1]}`, result: r.message })
+  }))
+
+  server.registerTool('subscriptions', {
+    description: 'List detected newsletters and mailing lists with message counts, unread counts, read rates, and RFC 8058 1-click unsubscribe support.',
+    inputSchema: { account_id: z.number().int().optional() },
+  }, wrap(({ account_id }: { account_id?: number }) => ok(
+    svc.listSubscriptions(account_id).map((s) => ({ ...s, last_date: fmtTime(s.last_date) })),
+  )))
+
   server.registerTool('history', { description: 'Action log (actor: ui/cli/mcp/rule/scheduler) — to check what has been done.', inputSchema: { limit: z.number().int().optional() } },
     wrap(({ limit = 30 }: { limit?: number }) => ok(svc.history(limit).map((h) => ({ ...h, at: fmtTime(h.at) })))))
 
