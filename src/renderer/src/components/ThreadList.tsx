@@ -445,7 +445,13 @@ export default function ThreadList() {
     ? rows.slice(dragRange.lo, dragRange.hi + 1).filter((r) => r.kind === 'thread').length
     : 0
 
-  if (mailbox.kind === 'scheduled' || mailbox.kind === 'local-drafts') return <DraftList kind={mailbox.kind} />
+  const selectedFolder = mailbox.kind === 'folder' ? s.folders.find((f) => f.id === mailbox.folderId) : null
+  if (mailbox.kind === 'scheduled' || mailbox.kind === 'local-drafts') {
+    return <DraftList kind={mailbox.kind} />
+  }
+  if (selectedFolder?.role === 'drafts') {
+    return <DraftList kind="local-drafts" accountId={selectedFolder.account_id} folderId={selectedFolder.id} />
+  }
 
   const open = (t: ThreadSummary, e: React.MouseEvent) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) toggleCheck(t.thread_id, e.shiftKey)

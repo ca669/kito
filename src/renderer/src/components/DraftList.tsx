@@ -1,6 +1,6 @@
 import { PenLine, Send, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { DraftView } from '../../../shared/types'
+import type { DraftView, ThreadSummary } from '../../../shared/types'
 import { formatWhen } from '../../../shared/when'
 import { api, errorText } from '../lib/api'
 import { listDate } from '../lib/format'
@@ -13,20 +13,36 @@ import { t } from '../../../shared/i18n'
 type DraftDragAction = 'delete' | 'cancel'
 type DraftDragSweep = { action: DraftDragAction; startIndex: number; currentIndex: number }
 
-export default function DraftList({ kind }: { kind: 'scheduled' | 'local-drafts' }) {
+export default function DraftList({
+  kind,
+  accountId,
+  folderId,
+}: {
+  kind: 'scheduled' | 'local-drafts'
+  accountId?: number
+  folderId?: number
+}) {
   const [items, setItems] = useState<DraftView[]>([])
+  const [remote, setRemote] = useState<ThreadSummary[]>([])
   const [drag, setDrag] = useState<DraftDragSweep | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number; d: DraftView } | null>(null)
   const dragRef = useRef<DraftDragSweep | null>(null)
   const itemsRef = useRef<DraftView[]>([])
   const parentRef = useRef<HTMLDivElement>(null)
   const pointerPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
-  const { compose, toast } = useStore()
+  const { accounts, compose, toast } = useStore()
   itemsRef.current = items
+  const acc = accountId != null ? accounts.find((a) => a.id === accountId) : null
 
   const load = useCallback(async () => {
-    setItems(kind === 'scheduled' ? await api.scheduled() : await api.listDrafts(['draft', 'failed']))
-  }, [kind])
+    const raw = kind === 'scheduled' ? await api.scheduled() : await api.listDrafts(['draft', 'failed'])
+    setItems(accountId != null ? raw.filter((d) => d.account_id === accountId) : raw)
+    if (folderId != null && kind === 'local-drafts') {
+      setRemote(await api.listThreads({ kind: 'folder', folderId }, { limit: 100 }))
+    } else {
+      setRemote([])
+    }
+  }, [kind, accountId, folderId])
   useEffect(() => {
     void load()
     return window.octo.on('core-event', (e: { type: string }) => {
@@ -137,18 +153,22 @@ export default function DraftList({ kind }: { kind: 'scheduled' | 'local-drafts'
     <section className="flex h-full w-[400px] shrink-0 flex-col border-r border-line bg-surface max-md:w-full max-md:shrink max-md:border-r-0">
       <div className="titlebar-drag flex h-14 shrink-0 items-center gap-1.5 px-4 max-md:px-2">
         <DrawerButton />
-        <div className="min-w-0 flex-1 truncate text-[15px] font-semibold text-fg">
-          {kind === 'scheduled' ? t('Scheduled to send') : t('Drafts')}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[15px] font-semibold text-fg">
+            {kind === 'scheduled' ? t('Scheduled to send') : t('Drafts')}
+          </div>
+          {acc && <div className="truncate text-[11.5px] text-muted">{acc.label?.trim() || acc.email}</div>}
         </div>
         <IconButton title={t('New message')} onClick={() => compose({ mode: 'new' })}>
           <PenLine size={16} />
         </IconButton>
       </div>
       <div ref={parentRef} className={cx('min-h-0 flex-1 overflow-y-auto', drag && 'select-none')}>
-        {items.length === 0 ? (
+        {items.length === 0 && remote.length === 0 ? (
           <Empty icon={kind === 'scheduled' ? <NoScheduled /> : <NoDrafts />} title={kind === 'scheduled' ? t('Nothing waiting to be sent') : t('No drafts')} />
         ) : (
-          items.map((d, idx) => {
+          <>
+          {items.map((d, idx) => {
             const inDrag = drag && dragRange && idx >= dragRange.lo && idx <= dragRange.hi
             const dragTone = inDrag ? drag.action : null
             const rowBg = dragTone === 'delete'
@@ -228,7 +248,34 @@ export default function DraftList({ kind }: { kind: 'scheduled' | 'local-drafts'
                 </div>
               </div>
             )
-          })
+          })}
+          {remote.map((th) => (
+            <div
+              key={`remote-${th.thread_id}`}
+              onClick={async () => {
+                try {
+                  const adopted = await api.adoptServerDraft(th.latest_message_id)
+                  compose({ mode: 'edit', draftId: adopted.id, inline: false })
+                  void load()
+                } catch (e) {
+                  toast({ level: 'error', message: errorText(e) })
+                }
+              }}
+              className="group relative flex cursor-default gap-2 border-b border-line/60 py-2.5 pl-7 pr-3.5 transition-colors hover:bg-hover"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-[13.5px] font-medium">
+                    {th.participants.map((a) => a.name || a.email).join(', ') || t('(no recipients)')}
+                  </span>
+                  <span className="flex-1" />
+                  <span className="shrink-0 text-[12px] text-muted">{listDate(th.last_date)}</span>
+                </div>
+                <div className="truncate text-[13px]">{th.subject || t('(no subject)')}</div>
+              </div>
+            </div>
+          ))}
+          </>
         )}
       </div>
       {drag && dragCount > 1 && (
