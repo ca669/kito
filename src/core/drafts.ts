@@ -360,6 +360,17 @@ export function scheduleRemoteDraftSave(id: number): void {
   )
 }
 
+/** Immediately enqueue a server Drafts mirror (used by short-lived CLI/MCP processes). */
+export function enqueueRemoteDraftSave(id: number): void {
+  if (!getKV<boolean>('syncDraftsToServer', true)) {
+    return
+  }
+  const d = get<{ account_id: number; status: string }>('SELECT account_id, status FROM drafts WHERE id = ?', id)
+  if (d?.status === 'draft') {
+    enqueue('save-draft-remote', d.account_id, { draftId: id })
+  }
+}
+
 export function deleteDraft(id: number): void {
   const d = get('SELECT * FROM drafts WHERE id = ?', id)
   if (!d) return

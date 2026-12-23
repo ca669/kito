@@ -5,7 +5,7 @@ import { db, get, now, run } from './db'
 import { bus, log } from './events'
 import { pruneHistory } from './history'
 import { processNewMessages } from './rules'
-import { startScheduler, stopScheduler } from './scheduler'
+import { startScheduler, stopScheduler, tick } from './scheduler'
 import { getKV, setKV } from './settings'
 import { onNewMessages, sync } from './sync'
 import { initLang } from '../shared/i18n'
@@ -38,6 +38,12 @@ export function systemLocale(): string {
 }
 
 let heartbeat: NodeJS.Timeout | null = null
+let externalWatcher: NodeJS.Timeout | null = null
+
+function readDataVersion(): number {
+  const row = db().prepare('PRAGMA data_version').get() as { data_version?: number } | undefined
+  return row?.data_version ?? 0
+}
 
 /** Full background engine: IMAP sync for every account, scheduler, calendar, contacts. */
 export async function startEngine(owner: 'app' | 'daemon' | 'server'): Promise<void> {
@@ -47,6 +53,19 @@ export async function startEngine(owner: 'app' | 'daemon' | 'server'): Promise<v
   heartbeat = setInterval(beat, 10_000)
   await sync.startAll()
   startScheduler({ calendarTick: () => cal.calendarTick() })
+  // Detect writes made by separate CLI / MCP processes and refresh the live UI + run queued ops.
+  let lastDataVersion = readDataVersion()
+  externalWatcher = setInterval(() => {
+    const current = readDataVersion()
+    if (current === lastDataVersion) {
+      return
+    }
+    lastDataVersion = current
+    bus.emitEvent({ type: 'drafts-changed' })
+    bus.emitEvent({ type: 'mailbox-changed' })
+    bus.emitEvent({ type: 'calendar-changed' })
+    void tick()
+  }, 2_000)
   void cal.ensureGoogleCalendarSources().catch((e) => log('boot', 'calendar sources', (e as Error).message))
   setTimeout(() => void syncAllContacts().catch(() => undefined), 60_000)
   pruneHistory()
@@ -57,6 +76,10 @@ export async function startEngine(owner: 'app' | 'daemon' | 'server'): Promise<v
 export async function stopEngine(): Promise<void> {
   if (heartbeat) clearInterval(heartbeat)
   heartbeat = null
+  if (externalWatcher) {
+    clearInterval(externalWatcher)
+  }
+  externalWatcher = null
   stopScheduler()
   await sync.stopAll()
   const e = getKV<{ pid: number } | null>('engine', null)

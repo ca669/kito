@@ -12,6 +12,7 @@ import { dataDir } from './paths'
 
 const SERVICE = 'Kito'
 const memory = new Map<string, string>()
+const keyringCache = new Map<string, string | null>()
 let fileFallback = false
 /** mtime of the secrets file when it was last read (-1 = never): other processes (CLI, server) may change it */
 let loadedMtime = -1
@@ -76,6 +77,7 @@ export function setSecret(key: string, value: string): void {
   if (!usesFile()) {
     try {
       entry(key).setPassword(value)
+      keyringCache.set(key, value)
       return
     } catch (e) {
       switchToFile(e)
@@ -89,11 +91,19 @@ export function setSecret(key: string, value: string): void {
 export function getSecret(key: string): string | null {
   if (mode() === 'memory') return memory.get(key) ?? null
   if (!usesFile()) {
+    if (keyringCache.has(key)) {
+      return keyringCache.get(key) ?? null
+    }
     try {
-      return entry(key).getPassword() ?? null
+      const val = entry(key).getPassword() ?? null
+      keyringCache.set(key, val)
+      return val
     } catch (e) {
       // "no entry" is a normal miss; anything else on Linux means the store itself is missing
-      if (process.platform !== 'linux' || /no (matching )?entry|not found/i.test((e as Error).message)) return null
+      if (process.platform !== 'linux' || /no (matching )?entry|not found/i.test((e as Error).message)) {
+        keyringCache.set(key, null)
+        return null
+      }
       switchToFile(e)
     }
   }
@@ -107,6 +117,7 @@ export function deleteSecret(key: string): void {
     return
   }
   if (!usesFile()) {
+    keyringCache.delete(key)
     try {
       entry(key).deletePassword()
     } catch {

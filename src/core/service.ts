@@ -254,8 +254,12 @@ export function createService(actor: ServiceActor) {
       else if (agent && (input.reply_to_message_id || input.forward_of_message_id)) need('triage', accountsOfMessages([(input.reply_to_message_id || input.forward_of_message_id)!]))
       else if (agent) need('triage', 'any')
       const d = drafts.saveDraft({ ...input, source: input.source || actor })
-      if (!agent) drafts.scheduleRemoteDraftSave(d.id)
-      else record(actor, input.id ? 'draft-edit' : 'draft-create', d.id, { subject: d.subject })
+      if (!agent) {
+        drafts.scheduleRemoteDraftSave(d.id)
+      } else {
+        drafts.enqueueRemoteDraftSave(d.id)
+        record(actor, input.id ? 'draft-edit' : 'draft-create', d.id, { subject: d.subject })
+      }
       return d
     },
     getDraft: (id: number) => {
