@@ -221,6 +221,8 @@ const CONF_PATTERNS = [
   /https:\/\/(?:[\w-]+\.)*zoom\.us\/(?:j|my|w|s|wc\/join)\/[^\s<>"'\])]+/i,
   /https:\/\/teams\.microsoft\.com\/l\/meetup-join\/[^\s<>"'\])]+/i,
   /https:\/\/teams\.live\.com\/meet\/[^\s<>"'\])]+/i,
+  /https:\/\/meet\.mailbox\.org\/(?:room|invite)\/[^\s<>"'\])]+/i,
+  /https:\/\/[\w.-]*opentalk[\w.-]*\/(?:room|invite)\/[^\s<>"'\])]+/i,
   /https:\/\/[\w-]+\.webex\.com\/(?:meet|join|[\w-]+\/j\.php)[^\s<>"'\])]*/i,
   /https:\/\/whereby\.com\/[^\s<>"'\])]+/i,
 ]

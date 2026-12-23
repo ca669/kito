@@ -43,6 +43,7 @@ const ENDPOINTS = {
     scopes: [
       'https://outlook.office.com/IMAP.AccessAsUser.All',
       'https://outlook.office.com/SMTP.Send',
+      'https://graph.microsoft.com/OnlineMeetings.ReadWrite',
       'offline_access',
       'openid',
       'email',

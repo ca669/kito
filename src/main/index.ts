@@ -6,6 +6,8 @@ import {
 import os from 'node:os'
 import { getLang, initLang, t, tp, type Lang, type LangSetting } from '../shared/i18n'
 import type { CoreEvent } from '../shared/types'
+import { fetchLatestRelease } from '../shared/updates'
+import { APP_VERSION } from '../shared/version'
 import { resolveSenderLogo } from '../core/avatars'
 import { log } from '../core/events'
 import { startOAuth, type OAuthClient, type OAuthProvider } from '../core/oauth'
@@ -442,6 +444,9 @@ function registerIpc(): void {
   })
   ipcMain.handle('show-item', (_e, p: string) => shell.showItemInFolder(p))
   ipcMain.handle('data-dir', () => dataDir())
+  ipcMain.handle('check-for-updates', () =>
+    fetchLatestRelease(APP_VERSION, process.platform, process.arch, { 'User-Agent': `Kito/${APP_VERSION}` }),
+  )
   const cliInfo = () => {
     // installed: the kito-cli / kito.cmd wrapper next to the executable runs the CLI with Electron's own Node; dev: plain node + bundle
     const wrapper = process.platform === 'win32' ? 'kito.cmd' : 'kito-cli'

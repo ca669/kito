@@ -468,6 +468,16 @@ const dict: Dictionary = {
     'Open source (MIT license):': 'Otwarty kod (licencja MIT):',
     'report a bug': 'zgłoś błąd',
     'App data:': 'Dane programu:',
+    Update: 'Aktualizacja',
+    'Check for updates': 'Sprawdź aktualizacje',
+    'Checking…': 'Sprawdzanie…',
+    'Couldn’t check for updates: {error}': 'Nie udało się sprawdzić aktualizacji: {error}',
+    'You’re up to date (v{version}).': 'Masz najnowszą wersję (v{version}).',
+    'Kito v{version} is available': 'Dostępna jest wersja Kito v{version}',
+    'Current: v{version}': 'Obecna: v{version}',
+    'Release notes': 'Lista zmian',
+    Download: 'Pobierz',
+    'Skip this version': 'Pomiń tę wersję',
   },
   plurals: {
     'Applied to {n} existing conversation': [

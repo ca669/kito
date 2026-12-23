@@ -2,6 +2,8 @@ import { PenSquare } from 'lucide-react'
 import { Component, type ErrorInfo, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import CommandPalette from './components/CommandPalette'
 import Composer from './components/Composer'
+import MeetingBanner from './components/MeetingBanner'
+import UpdateBanner from './components/UpdateBanner'
 import { MovePicker, SnoozePicker } from './components/Pickers'
 import Sidebar from './components/Sidebar'
 import TaskModal from './components/TaskModal'
@@ -295,6 +297,8 @@ function MainApp() {
         </div>
       )}
       <main className="flex min-w-0 flex-1 flex-col">
+        <MeetingBanner />
+        <UpdateBanner />
         <ViewErrorBoundary viewKey={view}>
           {view === 'mail' && (
             <div className="relative flex min-h-0 flex-1">

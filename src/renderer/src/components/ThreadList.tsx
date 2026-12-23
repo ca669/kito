@@ -547,7 +547,7 @@ export default function ThreadList() {
           <IconButton title={t('Pin')} onClick={() => void act('pin')}><Pin size={15} /></IconButton>
           <IconButton title={t('Snooze')} onClick={() => useStore.setState({ snoozeFor: checked, pickerMode: 'snooze' })}><Clock size={15} /></IconButton>
           <IconButton title={t('Move')} onClick={() => useStore.setState({ moveFor: checked })}><FolderInput size={15} /></IconButton>
-          <IconButton title={t('Move to Trash')} onClick={() => void act('trash')}><Trash2 size={15} /></IconButton>
+          <IconButton danger title={t('Move to Trash')} onClick={() => void act('trash')}><Trash2 size={15} /></IconButton>
           <IconButton title={t('Clear selection')} onClick={clearChecks}><X size={15} /></IconButton>
         </div>
       )}

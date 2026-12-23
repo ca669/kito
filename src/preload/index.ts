@@ -30,6 +30,7 @@ const api = {
   openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
   showItem: (p: string) => ipcRenderer.invoke('show-item', p),
   dataDir: () => ipcRenderer.invoke('data-dir'),
+  checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
   cliPath: () => ipcRenderer.invoke('cli-path'),
   skillsList: () => ipcRenderer.invoke('skills-list'),
   skillsInstall: (target: 'claude' | 'codex' | 'antigravity') => ipcRenderer.invoke('skills-install', target),

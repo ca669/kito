@@ -7,10 +7,10 @@ import { bus, log } from '../events'
 import { record } from '../history'
 import { decodeBuffer } from '../mime'
 import { sync } from '../sync'
-import { type Attendee, buildReplyIcs, type InviteData, inviteToResource, mergeInvite, parseInviteIcs } from './ical'
+import { type Attendee, buildReplyIcs, type InviteData, inviteToResource, mergeInvite, parseIcs, parseInviteIcs } from './ical'
 import { replySubject, replyText, sendItip, senderFor } from './itip'
 import { assertResponse, deleteEvent, type RsvpResponse, writeResource } from './mutations'
-import { type CalRow, type EventRow, getCalendarRow, getSource, isWritable, notifyChanged, parsedFor, resolveWritableCalendar } from './store'
+import { type CalRow, type EventRow, getCalendarRow, getSource, isWritable, notifyChanged, parsedFor, resolveWritableCalendar, upsertEventRow } from './store'
 
 export interface InviteInfo extends InviteData {
   message_id: number
@@ -25,6 +25,8 @@ export interface InviteInfo extends InviteData {
   outdated: boolean
   /** METHOD:REPLY — who answered and how. */
   replies: Attendee[]
+  /** True once a METHOD:REPLY's attendee status is reflected in the stored calendar event. */
+  reply_synced?: boolean
   ics: string
 }
 
@@ -41,14 +43,22 @@ const icsCache = new Map<number, string>()
 async function loadInvite(messageId: number): Promise<{ m: { id: number; account_id: number; calendar_part: string | null }; ics: string } | null> {
   const m = get<{ id: number; account_id: number; calendar_part: string | null }>('SELECT id, account_id, calendar_part FROM messages WHERE id = ?', messageId)
   if (!m) throw new Error(t('Message does not exist.'))
-  if (!m.calendar_part) return null
+  let part = m.calendar_part
+  if (!part) {
+    const att = get<{ part: string }>(
+      "SELECT part FROM attachments WHERE message_id = ? AND (LOWER(mime) IN ('text/calendar', 'application/ics') OR LOWER(filename) LIKE '%.ics') ORDER BY id ASC LIMIT 1",
+      messageId,
+    )
+    part = att?.part ?? null
+  }
+  if (!part) return null
   let ics = icsCache.get(messageId)
   if (!ics) {
-    ics = await inviteSource.load(m.account_id, messageId, m.calendar_part)
+    ics = await inviteSource.load(m.account_id, messageId, part)
     icsCache.set(messageId, ics)
     if (icsCache.size > 100) icsCache.delete(icsCache.keys().next().value as number)
   }
-  return { m, ics }
+  return { m: { ...m, calendar_part: part }, ics }
 }
 
 function existingByUid(uid: string): (EventRow & { cal_name: string }) | undefined {
@@ -85,7 +95,15 @@ export function inviteInfoFromIcs(ics: string, ctx: { messageId: number; account
 export async function parseInvite(messageId: number): Promise<InviteInfo | null> {
   const loaded = await loadInvite(messageId)
   if (!loaded) return null
-  return inviteInfoFromIcs(loaded.ics, { messageId, accountId: loaded.m.account_id })
+  const info = inviteInfoFromIcs(loaded.ics, { messageId, accountId: loaded.m.account_id })
+  if (info && info.method === 'REPLY' && info.existing_event_id && info.replies.length > 0) {
+    try {
+      info.reply_synced = await syncReplyIntoEvent(info, 'auto')
+    } catch (e) {
+      log('calendar', 'auto-applying invite reply failed:', (e as Error).message)
+    }
+  }
+  return info
 }
 
 /** The address the invite was sent to, among the receiving account's identities. */
@@ -174,4 +192,57 @@ export async function applyInviteCancel(messageId: number, actor = 'ui'): Promis
   if (!ex) return false
   await deleteEvent(ex.id, actor, { occurrence_start: info.recurrence_id })
   return true
+}
+
+async function syncReplyIntoEvent(info: InviteInfo, actor: string): Promise<boolean> {
+  if (!info.replies.length) return false
+  const ex = existingByUid(info.uid)
+  if (!ex || !ex.ics) return false
+  const cal = getCalendarRow(ex.calendar_id) as CalRow
+  const src = getSource(cal.source_id)!
+  if (!isWritable(cal, src)) return false
+
+  const vcal = parseIcs(ex.ics)
+  let changed = false
+  let matched = false
+  for (const vev of vcal.getAllSubcomponents('vevent')) {
+    const props = vev.getAllProperties('attendee')
+    for (const r of info.replies) {
+      if (!r.status) continue
+      const targetEmail = r.email.toLowerCase()
+      const hit = props.find((p) => String(p.getFirstValue() ?? '').replace(/^mailto:/i, '').trim().toLowerCase() === targetEmail)
+      if (hit) {
+        matched = true
+        const current = String(hit.getParameter('partstat') ?? '').toUpperCase()
+        if (current !== r.status.toUpperCase()) {
+          hit.setParameter('partstat', r.status)
+          changed = true
+        }
+      }
+    }
+  }
+  if (!matched) return false
+  if (changed) {
+    const nextIcs = vcal.toString()
+    try {
+      await writeResource(cal, src, info.uid, nextIcs, ex)
+    } catch (e) {
+      // RFC 6638 CalDAV servers (e.g. Open-Xchange / mailbox.org) return 403 when an organizer PUTs another attendee's PARTSTAT;
+      // keep the updated attendee status locally so Kito's calendar reflects the reply cleanly.
+      log('calendar', 'remote reply PARTSTAT update rejected, saving locally:', (e as Error).message)
+      upsertEventRow(cal.id, nextIcs, { uid: info.uid, href: ex.href, etag: ex.etag })
+    }
+    record(actor, 'calendar.reply-applied', ex.id, { uid: info.uid, replies: info.replies.map((r) => `${r.email}:${r.status}`) })
+    notifyChanged()
+  }
+  return true
+}
+
+/** METHOD:REPLY received: update the responding attendee's PARTSTAT in the organizer's stored event. */
+export async function applyInviteReply(messageId: number, actor = 'ui'): Promise<boolean> {
+  const loaded = await loadInvite(messageId)
+  if (!loaded) return false
+  const info = inviteInfoFromIcs(loaded.ics, { messageId, accountId: loaded.m.account_id })
+  if (!info || info.method !== 'REPLY') throw new Error(t('This message is not a meeting response.'))
+  return syncReplyIntoEvent(info, actor)
 }

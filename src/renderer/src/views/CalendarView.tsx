@@ -1,13 +1,14 @@
 import {
-  CalendarDays, CalendarSearch, Check, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleQuestionMark, CircleX, Clock, Cloud, Ellipsis, Globe,
-  HardDrive, Lock, Mail, MapPin, PanelLeft, Pencil, Plus, RefreshCw, Repeat, Rss, Sparkles, TextAlignStart, Trash2, TriangleAlert, Users, Video,
+  CalendarDays, CalendarSearch, Check, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleQuestionMark, CircleX, Clock, Cloud, Ellipsis, ExternalLink, Globe,
+  HardDrive, Lock, Mail, MapPin, PanelLeft, Pencil, Plus, RefreshCw, Repeat, Rss, Sparkles, TextAlignStart, Trash2, TriangleAlert, Users, Video, X,
 } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { MeetingProvider } from '../../../core/calendar/meetings'
 import { dateLocale, getLang, t } from '../../../shared/i18n'
-import type { CalendarInfo, CoreEvent, EventInput } from '../../../shared/types'
+import type { CalendarInfo, Contact, CoreEvent, EventInput } from '../../../shared/types'
 import { formatWhen, parseWhen, SOMEDAY } from '../../../shared/when'
 import DrawerButton from '../components/DrawerButton'
-import { Button, cx, Field, IconButton, inputCls, Menu, type MenuItem, Modal, Select, Spinner, Toggle } from '../components/ui'
+import { Avatar, Button, cx, Field, IconButton, inputCls, Menu, type MenuItem, Modal, Select, Spinner, Toggle } from '../components/ui'
 import { api, errorText } from '../lib/api'
 import { hhmm } from '../lib/format'
 import { isNarrow, useNarrow } from '../lib/narrow'
@@ -17,7 +18,7 @@ type Occ = Awaited<ReturnType<typeof api.listEvents>>[number]
 type Source = Awaited<ReturnType<typeof api.listCalendarSources>>[number]
 type Mode = 'day' | 'week' | 'month' | 'agenda'
 type Rsvp = 'ACCEPTED' | 'TENTATIVE' | 'DECLINED'
-type AddKind = 'caldav' | 'ics' | 'local' | 'google'
+type AddKind = 'caldav' | 'ics' | 'import' | 'local' | 'google'
 
 // ---------- dates (local wall-clock time, DST-safe via the Date constructor) ----------
 
@@ -328,7 +329,7 @@ function isTyping(e: KeyboardEvent): boolean {
 
 function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; title?: string }[] }) {
   return (
-    <div className="flex rounded-lg border border-line bg-surface-2 p-0.5">
+    <div className="inline-flex w-fit rounded-lg border border-line bg-surface-2 p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -457,61 +458,61 @@ function TimeGrid({ days, events, now, onSlot, onOpen, onDay: openDay }: {
     onSlot(days[i], addDays(days[i], 1), true)
   }
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid shrink-0 border-b border-line pr-[10px]" style={cols}>
-        <div />
-        {days.map((d) => {
-          const date = new Date(d)
-          const today = now >= d && now < addDays(d, 1)
-          return (
-            <button
-              key={d}
-              onClick={() => openDay(d)}
-              title={t('Show this day')}
-              className={cx('flex items-center justify-center gap-1.5 border-l border-line py-1.5 hover:bg-hover', today ? 'text-accent' : 'text-muted')}
-            >
-              <span className="text-[11.5px] uppercase">{n === 1 ? weekdayLong(d) : weekdayShort(d)}</span>
-              <span className={cx('flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-[15px] font-semibold', today ? 'bg-accent text-accent-fg' : 'text-fg')}>
-                {date.getDate()}
-              </span>
-            </button>
-          )
-        })}
-      </div>
-      <div className="grid shrink-0 border-b border-line pr-[10px]" style={cols}>
-        <div className="pr-2 pt-1 text-right text-[10.5px] text-faint">{t('all day')}</div>
-        <div className="relative max-h-[104px] overflow-y-auto" style={{ gridColumn: `2 / span ${n}` }} onClick={clickAllDay}>
-          <div className="relative" style={{ height: Math.max(1, lanes) * 22 + 4 }}>
-            {days.map((d, i) => (
-              <div key={d} className="absolute inset-y-0 border-l border-line" style={{ left: `${(i / n) * 100}%` }} />
-            ))}
-            {allDay.map((x) => (
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+      <div className="sticky top-0 z-20 bg-surface">
+        <div className="grid border-b border-line" style={cols}>
+          <div />
+          {days.map((d, i) => {
+            const date = new Date(d)
+            const today = now >= d && now < addDays(d, 1)
+            return (
               <button
-                key={x.e.key}
-                onClick={(ev) => (ev.stopPropagation(), onOpen(x.e))}
-                title={x.e.summary}
-                className={cx('absolute truncate rounded-md px-1.5 text-left text-[11.5px] font-medium leading-[20px] text-fg hover:brightness-95', isDeclined(x.e) && 'line-through opacity-55')}
-                style={{ left: `calc(${(x.start / n) * 100}% + 2px)`, width: `calc(${(x.span / n) * 100}% - 4px)`, top: 2 + x.lane * 22, height: 20, ...tone(x.e, 24) }}
+                key={i}
+                onClick={() => openDay(d)}
+                title={t('Show this day')}
+                className={cx('flex items-center justify-center gap-1.5 border-l border-line py-1.5 hover:bg-hover', today ? 'text-accent' : 'text-muted')}
               >
-                {x.e.summary || t('(no title)')}
+                <span className="text-[11.5px] uppercase">{n === 1 ? weekdayLong(d) : weekdayShort(d)}</span>
+                <span className={cx('flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-[15px] font-semibold', today ? 'bg-accent text-accent-fg' : 'text-fg')}>
+                  {date.getDate()}
+                </span>
               </button>
-            ))}
+            )
+          })}
+        </div>
+        <div className="grid border-b border-line" style={cols}>
+          <div className="pr-2 pt-1 text-right text-[10.5px] text-faint">{t('all day')}</div>
+          <div className="relative max-h-[104px] overflow-y-auto" style={{ gridColumn: `2 / span ${n}` }} onClick={clickAllDay}>
+            <div className="relative" style={{ height: Math.max(1, lanes) * 22 + 4 }}>
+              {days.map((_, i) => (
+                <div key={i} className="absolute inset-y-0 border-l border-line" style={{ left: `${(i / n) * 100}%` }} />
+              ))}
+              {allDay.map((x) => (
+                <button
+                  key={x.e.key}
+                  onClick={(ev) => (ev.stopPropagation(), onOpen(x.e))}
+                  title={x.e.summary}
+                  className={cx('absolute truncate rounded-md px-1.5 text-left text-[11.5px] font-medium leading-[20px] text-fg hover:brightness-95', isDeclined(x.e) && 'line-through opacity-55')}
+                  style={{ left: `calc(${(x.start / n) * 100}% + 2px)`, width: `calc(${(x.span / n) * 100}% - 4px)`, top: 2 + x.lane * 22, height: 20, ...tone(x.e, 24) }}
+                >
+                  {x.e.summary || t('(no title)')}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-scroll">
-        <div className="relative grid" style={{ ...cols, height: 24 * HOUR_PX }}>
-          <div className="relative">
-            {Array.from({ length: 23 }, (_, i) => i + 1).map((h) => (
-              <div key={h} className="absolute right-2 text-[10.5px] tabular-nums text-faint" style={{ top: h * HOUR_PX - 7 }}>
-                {pad(h)}:00
-              </div>
-            ))}
-          </div>
-          {days.map((d) => (
-            <DayColumn key={d} day={d} events={events} now={now} onSlot={onSlot} onOpen={onOpen} />
+      <div className="relative grid" style={{ ...cols, height: 24 * HOUR_PX }}>
+        <div className="relative">
+          {Array.from({ length: 23 }, (_, i) => i + 1).map((h) => (
+            <div key={h} className="absolute right-2 text-[10.5px] tabular-nums text-faint" style={{ top: h * HOUR_PX - 7 }}>
+              {pad(h)}:00
+            </div>
           ))}
         </div>
+        {days.map((d, i) => (
+          <DayColumn key={i} day={d} events={events} now={now} onSlot={onSlot} onOpen={onOpen} />
+        ))}
       </div>
     </div>
   )
@@ -528,8 +529,8 @@ function MonthGrid({ days, anchor, events, now, onSlot, onOpen, onDay: openDay }
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="grid shrink-0 grid-cols-7 border-b border-line">
-        {days.slice(0, 7).map((d) => (
-          <div key={d} className="border-l border-line py-1.5 text-center text-[11.5px] uppercase text-muted first:border-l-0">
+        {days.slice(0, 7).map((d, i) => (
+          <div key={i} className="border-l border-line py-1.5 text-center text-[11.5px] uppercase text-muted first:border-l-0">
             {weekdayShort(d)}
           </div>
         ))}
@@ -542,7 +543,7 @@ function MonthGrid({ days, anchor, events, now, onSlot, onOpen, onDay: openDay }
           const extra = list.length - 3
           return (
             <div
-              key={d}
+              key={i}
               onClick={() => onSlot(atTime(d, 9), atTime(d, 10), false)}
               className={cx(
                 'flex min-h-0 flex-col gap-0.5 overflow-hidden border-b border-l border-line p-1 [&:nth-child(7n+1)]:border-l-0',
@@ -874,7 +875,7 @@ function EventDetails({ ev, onClose, onEdit, onDelete, onChanged }: {
           <span className="flex-1" />
           {!ev.readonly && (
             <>
-              <Button variant="outline" onClick={() => onDelete(ev)}><Trash2 size={14} /> {t('Delete')}</Button>
+              <Button variant="danger" onClick={() => onDelete(ev)}><Trash2 size={14} /> {t('Delete')}</Button>
               <Button variant="primary" onClick={() => onEdit(ev)}><Pencil size={14} /> {t('Edit')}</Button>
             </>
           )}
@@ -972,6 +973,12 @@ interface EditorReq {
   allDay: boolean
 }
 
+interface AttendeeItem {
+  email: string
+  name?: string
+  status?: string
+}
+
 interface Draft {
   summary: string
   calendarId: string
@@ -982,7 +989,7 @@ interface Draft {
   endTime: string
   location: string
   description: string
-  attendees: string
+  attendees: AttendeeItem[]
   conference: string
   reminder: string
 }
@@ -1004,7 +1011,7 @@ function makeDraft(req: EditorReq, writable: CalendarInfo[], defaultReminderMin:
     endTime: req.allDay ? '10:00' : toTimeInput(req.end),
     location: ev?.location ?? '',
     description: plainText(ev?.description),
-    attendees: (ev?.attendees ?? []).map((a) => a.email).join(', '),
+    attendees: (ev?.attendees ?? []).map((a) => ({ email: a.email.toLowerCase(), name: a.name, status: a.status })),
     conference: ev?.conference_url ?? '',
     reminder: rem,
   }
@@ -1018,7 +1025,158 @@ function draftRange(d: Draft): { start: number; end: number } | null {
   return { start, end: d.allDay ? addDays(endBase, 1) : endBase }
 }
 
-const splitEmails = (s: string) => s.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean)
+function parseAttendee(raw: string): AttendeeItem | null {
+  const v = raw.trim().replace(/[,;]$/, '')
+  if (!v) {
+    return null
+  }
+  const m = v.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/)
+  if (m && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m[2].trim())) {
+    return { name: m[1].trim() || undefined, email: m[2].trim().toLowerCase() }
+  }
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) {
+    return { email: v.toLowerCase() }
+  }
+  return null
+}
+
+function AttendeeInput({ value, onChange }: { value: AttendeeItem[]; onChange: (v: AttendeeItem[]) => void }) {
+  const [text, setText] = useState('')
+  const [sugg, setSugg] = useState<Contact[]>([])
+  const [hi, setHi] = useState(0)
+
+  useEffect(() => {
+    const q = text.trim()
+    if (!q) {
+      setSugg([])
+      return
+    }
+    const timer = setTimeout(() => {
+      void api.suggestContacts(q).then((rows) => {
+        setSugg(rows.filter((c) => !value.some((v) => v.email.toLowerCase() === c.email.toLowerCase())))
+        setHi(0)
+      })
+    }, 80)
+    return () => clearTimeout(timer)
+  }, [text, value])
+
+  const commit = (raw = text) => {
+    const parts = raw.split(/[,;\n]/).map(parseAttendee).filter((x): x is AttendeeItem => !!x)
+    if (parts.length > 0) {
+      const added = parts.filter((p) => !value.some((v) => v.email.toLowerCase() === p.email.toLowerCase()))
+      if (added.length > 0) {
+        onChange([...value, ...added])
+      }
+      setText('')
+      setSugg([])
+      return true
+    }
+    return false
+  }
+
+  const pick = (c: Contact) => {
+    if (!value.some((v) => v.email.toLowerCase() === c.email.toLowerCase())) {
+      onChange([...value, { name: c.name || undefined, email: c.email.toLowerCase() }])
+    }
+    setText('')
+    setSugg([])
+  }
+
+  const statusDot = (status?: string) => {
+    if (status === 'ACCEPTED') {
+      return <span title={t('Accepted')} className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
+    }
+    if (status === 'DECLINED') {
+      return <span title={t('Declined')} className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger" />
+    }
+    if (status === 'TENTATIVE') {
+      return <span title={t('Maybe')} className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" />
+    }
+    return null
+  }
+
+  return (
+    <div className="relative">
+      <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 transition-colors focus-within:border-accent">
+        {value.map((a) => (
+          <span
+            key={a.email}
+            title={a.name ? `${a.name} <${a.email}>` : a.email}
+            className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 py-0.5 pl-1 pr-2 text-[12px] text-fg ring-1 ring-line/80"
+          >
+            <Avatar addr={{ name: a.name, email: a.email }} size={18} showLogo={false} />
+            <span className="max-w-[180px] truncate font-medium">{a.name || a.email}</span>
+            {statusDot(a.status)}
+            <button
+              type="button"
+              onClick={() => onChange(value.filter((v) => v.email !== a.email))}
+              className="ml-0.5 rounded-full text-faint transition-colors hover:text-danger"
+              aria-label={t('Remove')}
+            >
+              <X size={11} />
+            </button>
+          </span>
+        ))}
+        <input
+          value={text}
+          placeholder={value.length === 0 ? t('Search contacts or enter email…') : t('Add attendee…')}
+          onChange={(e) => {
+            const v = e.target.value
+            if (/[,;]$/.test(v) && commit(v)) {
+              return
+            }
+            setText(v)
+          }}
+          onPaste={(e) => {
+            const pasted = e.clipboardData.getData('text')
+            if (/[,;\n]/.test(pasted)) {
+              e.preventDefault()
+              commit(pasted)
+            }
+          }}
+          onKeyDown={(e) => {
+            if (sugg.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+              e.preventDefault()
+              setHi((h) => (h + (e.key === 'ArrowDown' ? 1 : -1) + sugg.length) % sugg.length)
+            } else if ((e.key === 'Enter' || e.key === 'Tab') && sugg.length) {
+              e.preventDefault()
+              pick(sugg[hi])
+            } else if ((e.key === 'Enter' || e.key === 'Tab') && text.trim()) {
+              if (commit()) {
+                e.preventDefault()
+              }
+            } else if (e.key === 'Backspace' && !text && value.length > 0) {
+              onChange(value.slice(0, -1))
+            }
+          }}
+          onBlur={() => setTimeout(() => (commit(), setSugg([])), 150)}
+          className="h-6 min-w-[150px] flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-faint"
+        />
+      </div>
+      {sugg.length > 0 && (
+        <div
+          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-52 overflow-y-auto rounded-xl border border-line bg-surface py-1"
+          style={{ boxShadow: 'var(--shadow)' }}
+        >
+          {sugg.map((c, i) => (
+            <button
+              key={c.email}
+              type="button"
+              onMouseDown={(e) => (e.preventDefault(), pick(c))}
+              className={cx('flex w-full items-center gap-2.5 px-3 py-1.5 text-left transition-colors', i === hi ? 'bg-accent-soft' : 'hover:bg-hover')}
+            >
+              <Avatar addr={{ name: c.name || undefined, email: c.email }} size={24} showLogo={false} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-medium text-fg">{c.name || c.email}</div>
+                {c.name && <div className="truncate text-[11.5px] text-muted">{c.email}</div>}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 /** "Lunch z Anią jutro 13:00" → title + start (longest trailing phrase parseWhen understands). */
 function parseQuick(text: string, cfg: { morningHour: number; eveningHour: number }): { title: string; start: number } | null {
@@ -1039,6 +1197,7 @@ function EventEditor({ req, calendars, onClose, onSaved }: { req: EditorReq; cal
   const [d, setD] = useState(initial)
   const [quick, setQuick] = useState('')
   const [busy, setBusy] = useState(false)
+  const [meetingBusy, setMeetingBusy] = useState<MeetingProvider | null>(null)
   const cfg = { morningHour: settings?.snoozeMorningHour ?? 8, eveningHour: settings?.snoozeEveningHour ?? 18 }
   const parsedQuick = quick.trim() ? parseQuick(quick, cfg) : null
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }))
@@ -1078,11 +1237,49 @@ function EventEditor({ req, calendars, onClose, onSaved }: { req: EditorReq; cal
     setQuick('')
   }
 
+  const createMeeting = async (provider: MeetingProvider) => {
+    const r = draftRange(d) || { start: req.start, end: req.end }
+    setMeetingBusy(provider)
+    try {
+      const res = await api.createMeetingLink(provider, {
+        summary: d.summary.trim() || t('New event'),
+        description: d.description.trim() || undefined,
+        attendees: d.attendees.map((a) => a.email),
+        start: r.start,
+        end: r.end,
+        calendarId: Number(d.calendarId) || undefined,
+      })
+      if (res.url) {
+        set('conference', res.url)
+        toast({ level: 'success', message: t('Meeting link added') })
+      } else if (res.needsSetup) {
+        toast({
+          level: 'info',
+          message: res.note || t('Set your personal mailbox.org / OpenTalk room URL in Settings → Calendars first.'),
+          action: {
+            label: t('Settings'),
+            run: () => {
+              onClose()
+              useStore.getState().setView('settings')
+            },
+          },
+        })
+      } else if (res.fallbackUrl) {
+        void window.octo.openExternal(res.fallbackUrl)
+        toast({ level: 'info', message: res.note || t('Opened meeting provider in your browser.') })
+      }
+    } catch (e) {
+      toast({ level: 'error', message: errorText(e) })
+    } finally {
+      setMeetingBusy(null)
+    }
+  }
+
   const save = async () => {
     const r = draftRange(d)
     if (!r) return toast({ level: 'error', message: t('Invalid date or time.') })
     if (r.end < r.start) return toast({ level: 'error', message: t('The event can’t end before it starts.') })
-    const attendees = splitEmails(d.attendees)
+    const attendees = d.attendees.map((a) => a.email)
     const bad = attendees.find((a) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a))
     if (bad) return toast({ level: 'error', message: t('Invalid attendee address: {email}', { email: bad }) })
     setBusy(true)
@@ -1111,7 +1308,7 @@ function EventEditor({ req, calendars, onClose, onSaved }: { req: EditorReq; cal
         if (d.reminder !== initial.reminder || d.allDay !== initial.allDay) {
           patch.alarm_minutes = d.allDay || d.reminder === 'none' ? null : Number(d.reminder)
         }
-        if (attendees.join(',').toLowerCase() !== splitEmails(initial.attendees).join(',').toLowerCase()) patch.attendees = attendees
+        if (attendees.join(',').toLowerCase() !== initial.attendees.map((a) => a.email).join(',').toLowerCase()) patch.attendees = attendees
         if (!single && d.calendarId !== initial.calendarId) patch.calendar_id = Number(d.calendarId)
         const timeChanged = r.start !== ev.start || r.end !== ev.end || d.allDay !== ev.all_day
         if (timeChanged) {
@@ -1238,10 +1435,64 @@ function EventEditor({ req, calendars, onClose, onSaved }: { req: EditorReq; cal
           <input className={inputCls} value={d.location} placeholder={t('Address or room')} onChange={(e) => set('location', e.target.value)} />
         </Field>
         <Field label={t('Meeting link')}>
-          <input className={inputCls} value={d.conference} placeholder={t('https://meet.google.com/… or Teams / Zoom')} onChange={(e) => set('conference', e.target.value)} />
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'google-meet' as const, label: 'Google Meet', dot: '#16a34a' },
+                  { id: 'teams' as const, label: 'Microsoft Teams', dot: '#6264a7' },
+                  { id: 'opentalk' as const, label: 'mailbox.org (OpenTalk)', dot: '#0284c7' },
+                ] as const
+              ).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  disabled={meetingBusy !== null}
+                  onClick={() => void createMeeting(p.id)}
+                  className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-line bg-surface-2/70 px-2.5 text-[12px] font-medium text-fg transition-colors hover:border-accent/50 hover:bg-hover disabled:opacity-50"
+                >
+                  {meetingBusy === p.id ? (
+                    <Spinner className="h-3 w-3" />
+                  ) : (
+                    <span className="h-2 w-2 rounded-full" style={{ background: p.dot }} />
+                  )}
+                  <span>{p.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="relative flex items-center">
+              <Video size={14} className="pointer-events-none absolute left-3 text-faint" />
+              <input
+                className={cx(inputCls, 'pl-9', d.conference ? 'pr-16' : '')}
+                value={d.conference}
+                placeholder={t('https://meet.google.com/… or Teams / OpenTalk')}
+                onChange={(e) => set('conference', e.target.value)}
+              />
+              {d.conference && (
+                <div className="absolute right-1.5 flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    title={t('Join meeting')}
+                    onClick={() => /^https?:\/\//i.test(d.conference.trim()) && void window.octo.openExternal(d.conference.trim())}
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-accent"
+                  >
+                    <ExternalLink size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    title={t('Clear')}
+                    onClick={() => set('conference', '')}
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-danger"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </Field>
-        <Field label={t('Attendees')} hint={t('Email addresses separated by commas — attendees get an invitation by email.')}>
-          <input className={inputCls} value={d.attendees} placeholder={t('anna@example.com, john@example.com')} onChange={(e) => set('attendees', e.target.value)} />
+        <Field label={t('Attendees')} hint={t('Search your contacts or enter email addresses — attendees get an invitation by email.')}>
+          <AttendeeInput value={d.attendees} onChange={(v) => set('attendees', v)} />
         </Field>
         <Field label={t('Description')}>
           <textarea
@@ -1259,10 +1510,11 @@ function EventEditor({ req, calendars, onClose, onSaved }: { req: EditorReq; cal
 
 type Provider = 'icloud' | 'fastmail' | 'mailbox' | 'nextcloud'
 
-function AddSourceModal({ kind, onClose, onAdded }: { kind: AddKind; onClose: () => void; onAdded: () => void }) {
+function AddSourceModal({ kind, calendars, onClose, onAdded }: { kind: AddKind; calendars: CalendarInfo[]; onClose: () => void; onAdded: () => void }) {
   const toast = useStore((s) => s.toast)
   const accounts = useStore((s) => s.accounts)
   const google = accounts.filter((a) => a.auth === 'oauth-google')
+  const writable = useMemo(() => calendars.filter((c) => !c.readonly), [calendars])
   const mailboxAccount = accounts.find((a) => a.provider === 'mailbox' || a.email.toLowerCase().endsWith('@mailbox.org'))
   const [tab, setTab] = useState<AddKind>(kind === 'google' && !google.length ? 'caldav' : kind)
   const [provider, setProvider] = useState<Provider>(mailboxAccount ? 'mailbox' : 'icloud')
@@ -1271,15 +1523,35 @@ function AddSourceModal({ kind, onClose, onAdded }: { kind: AddKind; onClose: ()
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [accountId, setAccountId] = useState(String(google[0]?.id ?? ''))
+  const [probed, setProbed] = useState<{ url: string; name: string; color: string | null; readonly: boolean }[] | null>(null)
+  const [selectedUrls, setSelectedUrls] = useState<Set<string>>(new Set())
+  const [importCalId, setImportCalId] = useState(String((writable.find((c) => c.is_default) ?? writable[0])?.id ?? ''))
+  const [importFileName, setImportFileName] = useState('')
+  const [importText, setImportText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const tabs: { value: AddKind; label: string }[] = [
     { value: 'caldav', label: 'CalDAV' },
     { value: 'ics', label: t('ICS subscription') },
+    { value: 'import', label: t('Import .ics') },
     { value: 'local', label: t('Local') },
     ...(google.length ? [{ value: 'google' as AddKind, label: 'Google' }] : []),
   ]
+
+  const probe = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const server = url.trim() || (provider === 'nextcloud' ? '' : provider)
+      const list = await api.probeCaldavCalendars({ url: server || undefined, username: username.trim(), password })
+      setProbed(list)
+      setSelectedUrls(new Set(list.map((c) => c.url)))
+    } catch (e) {
+      setError(errorText(e))
+    }
+    setBusy(false)
+  }
 
   const submit = async () => {
     setBusy(true)
@@ -1287,15 +1559,33 @@ function AddSourceModal({ kind, onClose, onAdded }: { kind: AddKind; onClose: ()
     try {
       if (tab === 'caldav') {
         const server = url.trim() || (provider === 'nextcloud' ? '' : provider)
-        await api.addCalendarSource({ kind: 'caldav', url: server || undefined, username: username.trim(), password, name: name.trim() || undefined })
+        if (probed && selectedUrls.size === 0) {
+          throw new Error(t('Select at least one calendar.'))
+        }
+        await api.addCalendarSource({
+          kind: 'caldav',
+          url: server || undefined,
+          username: username.trim(),
+          password,
+          name: name.trim() || undefined,
+          selectedUrls: probed ? Array.from(selectedUrls) : undefined,
+        })
+        toast({ level: 'success', message: t('Calendar added — syncing') })
       } else if (tab === 'ics') {
         await api.addCalendarSource({ kind: 'ics', url: url.trim(), name: name.trim() || undefined })
+        toast({ level: 'success', message: t('Calendar added — syncing') })
+      } else if (tab === 'import') {
+        if (!importCalId) throw new Error(t('No writable calendar — add a calendar.'))
+        if (!importText.trim()) throw new Error(t('Choose an .ics file to import.'))
+        const res = await api.importIcsEvents(Number(importCalId), importText)
+        toast({ level: 'success', message: t('Imported {n} event(s)', { n: res.imported }) })
       } else if (tab === 'google') {
         await api.addCalendarSource({ kind: 'google', accountId: Number(accountId), name: name.trim() || undefined })
+        toast({ level: 'success', message: t('Calendar added — syncing') })
       } else {
         await api.addCalendarSource({ kind: 'local', name: name.trim() || undefined })
+        toast({ level: 'success', message: t('Local calendar added') })
       }
-      toast({ level: 'success', message: tab === 'local' ? t('Local calendar added') : t('Calendar added — syncing') })
       onAdded()
     } catch (e) {
       setError(errorText(e))
@@ -1307,19 +1597,28 @@ function AddSourceModal({ kind, onClose, onAdded }: { kind: AddKind; onClose: ()
     <Modal
       open
       onClose={onClose}
-      width={520}
+      width={540}
       title={t('Add calendar')}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>{t('Cancel')}</Button>
-          <Button variant="primary" disabled={busy} onClick={() => void submit()}>
-            {busy && <Spinner className="h-3.5 w-3.5" />} {t('Add')}
+          {tab === 'caldav' && !probed && (
+            <Button variant="soft" disabled={busy || !username.trim() || !password} onClick={() => void probe()}>
+              {busy && <Spinner className="h-3.5 w-3.5" />} {t('Choose calendars…')}
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            disabled={busy || (tab === 'import' && (!importText.trim() || !importCalId))}
+            onClick={() => void submit()}
+          >
+            {busy && <Spinner className="h-3.5 w-3.5" />} {tab === 'import' ? t('Import') : t('Add')}
           </Button>
         </>
       }
     >
       <div className="px-5 py-4" onKeyDown={(e) => e.key === 'Enter' && e.target instanceof HTMLInputElement && void submit()}>
-        <Seg value={tab} onChange={(v) => (setTab(v), setError(null))} options={tabs} />
+        <Seg value={tab} onChange={(v) => (setTab(v), setError(null), setProbed(null))} options={tabs} />
         <div className="mt-3">
           {tab === 'caldav' && (
             <>
@@ -1328,6 +1627,7 @@ function AddSourceModal({ kind, onClose, onAdded }: { kind: AddKind; onClose: ()
                   value={provider}
                   onChange={(v) => {
                     setProvider(v)
+                    setProbed(null)
                     if (v === 'mailbox' && !username && mailboxAccount) setUsername(mailboxAccount.email)
                   }}
                   options={[
@@ -1342,10 +1642,10 @@ function AddSourceModal({ kind, onClose, onAdded }: { kind: AddKind; onClose: ()
                 label={provider === 'nextcloud' ? t('Server address') : t('Server address (optional)')}
                 hint={provider === 'nextcloud' ? t('E.g. https://cloud.example.com/remote.php/dav') : t('Leave empty — the address is set automatically.')}
               >
-                <input className={inputCls} value={url} placeholder={provider === 'nextcloud' ? 'https://…/remote.php/dav' : provider === 'icloud' ? 'https://caldav.icloud.com' : provider === 'mailbox' ? 'https://dav.mailbox.org' : 'https://caldav.fastmail.com'} onChange={(e) => setUrl(e.target.value)} />
+                <input className={inputCls} value={url} placeholder={provider === 'nextcloud' ? 'https://…/remote.php/dav' : provider === 'icloud' ? 'https://caldav.icloud.com' : provider === 'mailbox' ? 'https://dav.mailbox.org' : 'https://caldav.fastmail.com'} onChange={(e) => (setUrl(e.target.value), setProbed(null))} />
               </Field>
               <Field label={t('Username')}>
-                <input className={inputCls} value={username} placeholder={t('usually your email address')} onChange={(e) => setUsername(e.target.value)} />
+                <input className={inputCls} value={username} placeholder={t('usually your email address')} onChange={(e) => (setUsername(e.target.value), setProbed(null))} />
               </Field>
               <Field
                 label={provider === 'nextcloud' || provider === 'mailbox' ? t('Password') : t('App password')}
@@ -1359,14 +1659,77 @@ function AddSourceModal({ kind, onClose, onAdded }: { kind: AddKind; onClose: ()
                         : t('The password will be stored {where}, not in the database.', { where: useStore.getState().secretStore })
                 }
               >
-                <input type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
+                <input type="password" className={inputCls} value={password} onChange={(e) => (setPassword(e.target.value), setProbed(null))} />
               </Field>
+              {probed && (
+                <div className="my-2 rounded-xl border border-line bg-bg/50 p-3">
+                  <div className="mb-2 text-[12px] font-medium text-muted">{t('Select which calendars to sync:')}</div>
+                  <div className="flex max-h-40 flex-col gap-1.5 overflow-y-auto">
+                    {probed.map((c) => {
+                      const on = selectedUrls.has(c.url)
+                      return (
+                        <label key={c.url} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-[13px] hover:bg-hover">
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            onChange={() => {
+                              const next = new Set(selectedUrls)
+                              if (on) next.delete(c.url)
+                              else next.add(c.url)
+                              setSelectedUrls(next)
+                            }}
+                            className="accent-accent"
+                          />
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color || 'var(--accent)' }} />
+                          <span className="flex-1 truncate">{c.name}</span>
+                          {c.readonly && <span className="text-[11px] text-faint">{t('read-only')}</span>}
+                        </label>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </>
           )}
           {tab === 'ics' && (
-            <Field label={t('Subscription URL')} hint={t('An .ics or webcal:// link — e.g. holidays, a class timetable, a team calendar. Subscriptions are read-only.')}>
+            <Field label={t('Subscription URL')} hint={t('An .ics or webcal:// link — e.g. a shared iCloud calendar, holidays, or a team calendar. Subscriptions are read-only.')}>
               <input autoFocus className={inputCls} value={url} placeholder={t('webcal://… or https://….ics')} onChange={(e) => setUrl(e.target.value)} />
             </Field>
+          )}
+          {tab === 'import' && (
+            <>
+              <Field label={t('Target calendar')}>
+                {writable.length ? (
+                  <Select
+                    value={importCalId}
+                    onChange={setImportCalId}
+                    options={writable.map((c) => ({ value: String(c.id), label: `${c.name} · ${c.source_name}` }))}
+                  />
+                ) : (
+                  <div className="text-[12.5px] text-danger">{t('No writable calendar — add a calendar.')}</div>
+                )}
+              </Field>
+              <Field label={t('.ics file')} hint={t('Import single events or an exported calendar (.ics) directly into the selected calendar.')}>
+                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-dashed border-line bg-surface-2/60 px-3 py-2.5 text-[13px] transition-colors hover:border-accent/60 hover:bg-hover">
+                  <span className={cx('truncate', importFileName ? 'font-medium text-fg' : 'text-muted')}>
+                    {importFileName || t('Choose an .ics file…')}
+                  </span>
+                  <span className="shrink-0 rounded-md border border-line bg-surface px-2 py-0.5 text-[12px] text-fg">{t('Browse')}</span>
+                  <input
+                    type="file"
+                    accept=".ics,text/calendar"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0]
+                      if (!f) return
+                      setImportFileName(f.name)
+                      setImportText(await f.text())
+                      setError(null)
+                    }}
+                  />
+                </label>
+              </Field>
+            </>
           )}
           {tab === 'local' && (
             <p className="py-1.5 text-[13px] text-muted">
@@ -1378,9 +1741,11 @@ function AddSourceModal({ kind, onClose, onAdded }: { kind: AddKind; onClose: ()
               <Select value={accountId} onChange={setAccountId} options={google.map((a) => ({ value: String(a.id), label: a.email }))} />
             </Field>
           )}
-          <Field label={t('Name (optional)')}>
-            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
+          {tab !== 'import' && (
+            <Field label={t('Name (optional)')}>
+              <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
+          )}
           {error && <div className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-[12.5px] text-danger">{error}</div>}
         </div>
       </div>
@@ -1664,6 +2029,91 @@ export default function CalendarView() {
     { label: t('Remove calendar…'), icon: <Trash2 size={14} />, danger: true, onClick: () => removeSource(s) },
   ]
 
+  const stepRef = useRef(step)
+  stepRef.current = step
+  const gridRef = useRef<HTMLDivElement>(null)
+  const hasSources = !!sources?.length
+  useEffect(() => {
+    const el = gridRef.current
+    if (!el) {
+      return
+    }
+    let acc = 0
+    let locked = false
+    let lockedDir = 0
+    let lockedAt = 0
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const reset = () => {
+      acc = 0
+      locked = false
+      lockedDir = 0
+      timer = null
+    }
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) {
+        return
+      }
+      const r = el.getBoundingClientRect()
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+        return
+      }
+      const absX = Math.abs(e.deltaX)
+      const absY = Math.abs(e.deltaY)
+      if (locked) {
+        if (absX > 3) {
+          if (absX > absY) {
+            e.preventDefault()
+          }
+          if (timer) {
+            clearTimeout(timer)
+          }
+          timer = setTimeout(reset, 90)
+        }
+        const dir = e.deltaX > 0 ? 1 : -1
+        if (dir !== lockedDir && absX > 6 && Date.now() - lockedAt > 120) {
+          locked = false
+          acc = 0
+        } else {
+          return
+        }
+      }
+      if (absX < 2 || absX <= absY * 1.3) {
+        return
+      }
+      e.preventDefault()
+      if (timer) {
+        clearTimeout(timer)
+      }
+      timer = setTimeout(reset, 90)
+      if (Date.now() - lockedAt < 220) {
+        return
+      }
+      acc += e.deltaX
+      if (Math.abs(acc) >= 45) {
+        locked = true
+        lockedDir = acc > 0 ? 1 : -1
+        lockedAt = Date.now()
+        acc = 0
+        stepRef.current(lockedDir)
+      }
+    }
+    const w = window as unknown as { __kitoCalWheel?: (e: WheelEvent) => void }
+    if (w.__kitoCalWheel) {
+      window.removeEventListener('wheel', w.__kitoCalWheel)
+    }
+    w.__kitoCalWheel = onWheel
+    window.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      window.removeEventListener('wheel', onWheel)
+      if (w.__kitoCalWheel === onWheel) {
+        delete w.__kitoCalWheel
+      }
+      if (timer) {
+        clearTimeout(timer)
+      }
+    }
+  }, [hasSources])
+
   // ---- keyboard ----
   const keys = useRef<(e: KeyboardEvent) => void>(() => undefined)
   keys.current = (e: KeyboardEvent) => {
@@ -1695,7 +2145,7 @@ export default function CalendarView() {
 
   const modals = (
     <>
-      {adding && <AddSourceModal kind={adding} onClose={() => setAdding(null)} onAdded={() => (setAdding(null), void loadMeta(), void loadEvents())} />}
+      {adding && <AddSourceModal kind={adding} calendars={calendars} onClose={() => setAdding(null)} onAdded={() => (setAdding(null), void loadMeta(), void loadEvents())} />}
       <Modal
         open={!!ask}
         onClose={() => setAsk(null)}
@@ -1768,7 +2218,7 @@ export default function CalendarView() {
             <FreeSlots onPick={(s, e) => openCreate(s, e, false)} />
           </aside>
         )}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div ref={gridRef} className="flex min-w-0 flex-1 flex-col overscroll-x-none">
           {(mode === 'week' || mode === 'day') && (
             <TimeGrid key={mode} days={days} events={visible} now={now} onSlot={openCreate} onOpen={setSelected} onDay={goDay} />
           )}

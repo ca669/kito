@@ -58,8 +58,10 @@ type Invite = Awaited<ReturnType<typeof api.parseInvite>>
 function InviteCard({ messageId }: { messageId: number }) {
   const [info, setInfo] = useState<Invite | null>(null)
   const [busy, setBusy] = useState(false)
+  const [applied, setApplied] = useState(false)
   const toast = useStore((s) => s.toast)
   useEffect(() => {
+    setApplied(false)
     void api.parseInvite(messageId).then(setInfo).catch(() => setInfo(null))
   }, [messageId])
   if (!info) return null
@@ -75,23 +77,119 @@ function InviteCard({ messageId }: { messageId: number }) {
     }
     setBusy(false)
   }
-  const cancelled = String(i.method || '').toUpperCase() === 'CANCEL'
-  const mine = String(i.my_status || i.partstat || '').toUpperCase()
+  const applyReply = async () => {
+    setBusy(true)
+    try {
+      const ok = await api.applyInviteReply(messageId)
+      if (ok) {
+        setApplied(true)
+        toast({ level: 'success', message: t('Attendee status updated in calendar') })
+      } else {
+        toast({ level: 'info', message: t('No matching event found in your calendar') })
+      }
+    } catch (e) {
+      toast({ level: 'error', message: errorText(e) })
+    }
+    setBusy(false)
+  }
+  const applyCancel = async () => {
+    setBusy(true)
+    try {
+      await api.applyInviteCancel(messageId)
+      setApplied(true)
+      toast({ level: 'success', message: t('Event removed from calendar') })
+    } catch (e) {
+      toast({ level: 'error', message: errorText(e) })
+    }
+    setBusy(false)
+  }
+
+  const method = String(i.method || '').toUpperCase()
+  const cancelled = method === 'CANCEL'
+  const isReply = method === 'REPLY'
+  const replies: { email: string; name?: string; status: string }[] = Array.isArray(i.replies) ? i.replies : []
+  const primaryReplyStatus = replies[0]?.status?.toUpperCase() || ''
+  const mine = String(i.existing_status || i.my_status || i.partstat || '').toUpperCase()
+
+  const replyLabel = (status: string) => {
+    const s = status.toUpperCase()
+    if (s === 'ACCEPTED') return t('accepted')
+    if (s === 'DECLINED') return t('declined')
+    if (s === 'TENTATIVE') return t('responded maybe')
+    return status
+  }
+
+  const iconTone = cancelled || (isReply && primaryReplyStatus === 'DECLINED')
+    ? 'bg-danger/15 text-danger'
+    : isReply && primaryReplyStatus === 'ACCEPTED'
+      ? 'bg-success/15 text-success'
+      : isReply && primaryReplyStatus === 'TENTATIVE'
+        ? 'bg-warning/15 text-warning'
+        : 'bg-accent-soft text-accent'
+
   return (
     <div className="mx-4 mb-3 rounded-xl border border-line bg-surface-2 p-3.5">
       <div className="flex items-start gap-3">
-        <div className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg', cancelled ? 'bg-danger/15 text-danger' : 'bg-accent-soft text-accent')}>
-          {cancelled ? <CalendarX size={20} /> : <CalendarCheck size={20} />}
+        <div className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-lg', iconTone)}>
+          {cancelled || (isReply && primaryReplyStatus === 'DECLINED') ? <CalendarX size={20} /> : <CalendarCheck size={20} />}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="font-semibold">{cancelled ? t('Cancelled: {title}', { title: i.summary || t('Invitation') }) : i.summary || t('Invitation')}</div>
-          {i.start && <div className="text-[12.5px] text-muted">{fullDate(Number(i.start))}{i.end ? ` – ${new Date(Number(i.end)).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}` : ''}</div>}
+          <div className="font-semibold">
+            {cancelled
+              ? t('Cancelled: {title}', { title: i.summary || t('Invitation') })
+              : isReply
+                ? t('Response: {title}', { title: i.summary || t('Invitation') })
+                : i.summary || t('Invitation')}
+          </div>
+          {isReply && replies.length > 0 && (
+            <div className="mt-0.5 flex flex-wrap gap-1.5 text-[12.5px]">
+              {replies.map((r) => (
+                <span
+                  key={r.email}
+                  className={cx(
+                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium',
+                    r.status === 'ACCEPTED'
+                      ? 'bg-success/15 text-success'
+                      : r.status === 'DECLINED'
+                        ? 'bg-danger/15 text-danger'
+                        : 'bg-warning/15 text-warning',
+                  )}
+                >
+                  {r.name || r.email} · {replyLabel(r.status)}
+                </span>
+              ))}
+            </div>
+          )}
+          {i.start && <div className="mt-0.5 text-[12.5px] text-muted">{fullDate(Number(i.start))}{i.end ? ` – ${new Date(Number(i.end)).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}` : ''}</div>}
           {i.location && <div className="text-[12.5px] text-muted">{i.location}</div>}
-          {i.organizer && <div className="text-[12px] text-faint">{t('Organizer: {name}', { name: typeof i.organizer === 'string' ? i.organizer : i.organizer.name || i.organizer.email })}</div>}
+          {!isReply && i.organizer && <div className="text-[12px] text-faint">{t('Organizer: {name}', { name: typeof i.organizer === 'string' ? i.organizer : i.organizer.name || i.organizer.email })}</div>}
           {i.conference_url && <button className="mt-1 text-[12.5px] text-accent underline" onClick={() => void window.octo.openExternal(i.conference_url)}>{t('Join meeting')}</button>}
         </div>
       </div>
-      {!cancelled && (
+      {isReply && i.existing_event_id && (
+        <div className="mt-2.5 flex items-center gap-2 text-[12px]">
+          {i.reply_synced || applied ? (
+            <span className="inline-flex items-center gap-1 text-success">
+              <Check size={13} />
+              {i.existing_calendar_name
+                ? t('Updated in {calendar}', { calendar: i.existing_calendar_name })
+                : t('Updated in calendar')}
+            </span>
+          ) : (
+            <Button size="sm" variant="soft" disabled={busy} onClick={() => void applyReply()}>
+              {busy && <Spinner className="h-3.5 w-3.5" />} {t('Update in calendar')}
+            </Button>
+          )}
+        </div>
+      )}
+      {cancelled && i.existing_event_id && !applied && (
+        <div className="mt-3 flex items-center gap-2">
+          <Button size="sm" variant="danger" disabled={busy} onClick={() => void applyCancel()}>
+            {busy && <Spinner className="h-3.5 w-3.5" />} {t('Remove from calendar')}
+          </Button>
+        </div>
+      )}
+      {!cancelled && !isReply && (
         <div className="mt-3 flex items-center gap-2">
           {busy && <Spinner />}
           <Button size="sm" variant={mine === 'ACCEPTED' ? 'primary' : 'soft'} disabled={busy} onClick={() => void rsvp('ACCEPTED')}>{t('Yes')}</Button>
@@ -409,7 +507,7 @@ export default function ThreadView() {
       <div className="titlebar-drag flex h-12 shrink-0 items-center gap-0.5 bg-bg px-4 max-md:px-2">
         {narrow && <IconButton size="sm" title={t('Back to list')} onClick={goBack}><ArrowLeft size={17} /></IconButton>}
         <IconButton size="sm" title={t('Done (E)')} onClick={() => void act('archive', ids)}><Check size={16} /></IconButton>
-        <IconButton size="sm" title={t('Move to Trash (#)')} onClick={() => void act('trash', ids)}><Trash2 size={15} /></IconButton>
+        <IconButton size="sm" danger title={t('Move to Trash (#)')} onClick={() => void act('trash', ids)}><Trash2 size={15} /></IconButton>
         <IconButton size="sm" title={thread.pinned ? t('Unpin (S)') : t('Pin (S)')} active={thread.pinned} onClick={() => void act(thread.pinned ? 'unpin' : 'pin', ids)}>{thread.pinned ? <PinOff size={15} /> : <Pin size={15} />}</IconButton>
         <IconButton size="sm" title={t('Snooze (H)')} active={!!thread.snoozed_until} onClick={() => useStore.setState({ snoozeFor: ids, pickerMode: 'snooze' })}><Clock size={15} /></IconButton>
         <IconButton size="sm" title={t('Set a reminder')} active={!!thread.reminder_at} onClick={() => useStore.setState({ snoozeFor: ids, pickerMode: 'remind' })}><AlarmClock size={15} /></IconButton>
@@ -511,7 +609,7 @@ export default function ThreadView() {
                   </div>
                   {d.status === 'scheduled' && <Button size="sm" onClick={() => void api.cancelSend(d.id).catch((e) => toast({ level: 'error', message: errorText(e) }))}>{t('Cancel sending')}</Button>}
                   <Button size="sm" onClick={() => s.compose({ mode: 'edit', draftId: d.id, threadId: thread.thread_id, inline: !(settings?.composeInDialog ?? true) })}>{t('Edit')}</Button>
-                  <IconButton title={t('Delete')} onClick={() => void api.deleteDraft(d.id)}><Trash2 size={15} /></IconButton>
+                  <IconButton danger title={t('Delete')} onClick={() => void api.deleteDraft(d.id)}><Trash2 size={15} /></IconButton>
                 </div>
               ))}
           </div>

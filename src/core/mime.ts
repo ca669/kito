@@ -101,13 +101,14 @@ export function analyzeStructure(root: StructNode | undefined): Structure {
       if (n.encoding) out.encoding[part] = n.encoding
       return
     }
-    if (type === 'text/calendar' && disp !== 'attachment') {
+    const isIcs = type === 'text/calendar' || type === 'application/ics' || filename.toLowerCase().endsWith('.ics')
+    if (isIcs && disp !== 'attachment') {
       out.calendar = part
       if (n.parameters?.charset) out.charset[part] = n.parameters.charset
       if (n.encoding) out.encoding[part] = n.encoding
       return
     }
-    if (type === 'text/calendar') out.calendar = out.calendar || part
+    if (isIcs) out.calendar = out.calendar || part
     const cid = cleanCid(n.id)
     out.attachments.push({
       part,

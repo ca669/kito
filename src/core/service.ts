@@ -348,10 +348,15 @@ export function createService(actor: ServiceActor) {
     // ---------- calendar ----------
     listCalendars: () => cal.listCalendars(),
     listCalendarSources: () => cal.listCalendarSources(),
+    probeCaldavCalendars: (input: { url?: string; username: string; password: string }) => {
+      if (agent) throw new AccessError(t('Calendars can only be added in the app.'))
+      return cal.probeCaldavCalendars(input)
+    },
     addCalendarSource: (input: Parameters<typeof cal.addCalendarSource>[0]) => {
       if (agent) throw new AccessError(t('Calendars can only be added in the app.'))
       return cal.addCalendarSource(input)
     },
+    importIcsEvents: (calendarId: number, icsText: string) => (need('send', 'any'), cal.importIcsEvents(calendarId, icsText, actor)),
     removeCalendarSource: (id: number) => {
       if (agent) throw new AccessError(t('Only in the app.'))
       return cal.removeCalendarSource(id)
@@ -360,11 +365,14 @@ export function createService(actor: ServiceActor) {
     listEvents: (from: number, to: number, calendarIds?: number[]) => cal.listEvents(from, to, calendarIds),
     getEvent: (id: number) => cal.getEvent(id),
     createEvent: (input: EventInput) => (need('send', 'any'), cal.createEvent(input, actor)),
+    createMeetingLink: (provider: cal.MeetingProvider, input: cal.CreateMeetingInput) => cal.createMeetingLink(provider, input),
     updateEvent: (id: number, patch: Partial<EventInput>, opts: { occurrence_start?: number | null } = {}) => (need('send', 'any'), cal.updateEvent(id, patch, actor, opts)),
     deleteEvent: (id: number, opts: { occurrence_start?: number | null } = {}) => (need('send', 'any'), cal.deleteEvent(id, actor, opts)),
     parseInvite: (messageId: number) => (need('read', accountsOfMessages([messageId])), cal.parseInvite(messageId)),
     rsvpInvite: (messageId: number, response: 'ACCEPTED' | 'TENTATIVE' | 'DECLINED', comment?: string) =>
       (need('send', accountsOfMessages([messageId])), cal.rsvpInvite(messageId, response, { comment, actor })),
+    applyInviteCancel: (messageId: number) => (need('send', accountsOfMessages([messageId])), cal.applyInviteCancel(messageId, actor)),
+    applyInviteReply: (messageId: number) => (need('send', accountsOfMessages([messageId])), cal.applyInviteReply(messageId, actor)),
     rsvpEvent: (eventId: number, response: 'ACCEPTED' | 'TENTATIVE' | 'DECLINED') => (need('send', 'any'), cal.rsvpEvent(eventId, response, actor)),
     availability: (opts: Parameters<typeof cal.findAvailability>[0]) => cal.findAvailability(opts),
 

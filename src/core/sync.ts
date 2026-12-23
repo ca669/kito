@@ -607,6 +607,9 @@ export class AccountSync {
     if (!dup) {
       if (isOutgoing) noteOutgoing([...to, ...cc, ...bcc], date)
       else noteIncoming(from, date, initial)
+      if (!initial && !isOutgoing && s.calendar) {
+        void import('./calendar/invites').then((m) => m.parseInvite(id)).catch(() => undefined)
+      }
     }
     return id
   }

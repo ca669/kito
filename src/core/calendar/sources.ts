@@ -1,5 +1,7 @@
 // Calendar sources: Google (OAuth account), CalDAV (iCloud, Fastmail, Nextcloud…),
 // ICS subscriptions (read-only) and the local calendar.
+import crypto from 'node:crypto'
+import ICAL from 'ical.js'
 import { t } from '../../shared/i18n'
 import { findAccount, getAccount, listAccounts } from '../accounts'
 import { all, get, insert, now, run, tx } from '../db'
@@ -10,7 +12,8 @@ import { calSourceSecretKey, deleteSecret, secretStoreName, setSecret } from '..
 import { normalizeFeedUrl, fetchFeed, importFeed, syncCalendars, upsertRemoteCalendars } from './calsync'
 import { clientFor, connectDav, dropClient, FASTMAIL_CALDAV, GOOGLE_CALDAV, ICLOUD_CALDAV, listRemoteCalendars, MAILBOX_CALDAV } from './dav'
 import { parseIcs } from './ical'
-import { type CalRow, DEFAULT_COLOR, ensureDefaultCalendar, getSource, notifyChanged, type SourceKind, type SourceRow } from './store'
+import { writeResource } from './mutations'
+import { type CalRow, DEFAULT_COLOR, ensureDefaultCalendar, type EventRow, getCalendarRow, getSource, isWritable, notifyChanged, type SourceKind, type SourceRow } from './store'
 
 export interface CalendarSourceInput {
   kind: SourceKind
@@ -19,6 +22,15 @@ export interface CalendarSourceInput {
   username?: string
   password?: string
   name?: string
+  /** Optional subset of remote calendar URLs to enable on CalDAV/iCloud add. */
+  selectedUrls?: string[]
+}
+
+export interface RemoteCalendarChoice {
+  url: string
+  name: string
+  color: string | null
+  readonly: boolean
 }
 
 export interface CalendarSourceInfo {
@@ -126,6 +138,15 @@ async function addGoogle(input: CalendarSourceInput): Promise<number> {
     const src = getSource(id)!
     const remote = await listRemoteCalendars(src, await clientFor(src))
     upsertRemoteCalendars(src, remote)
+    if (input.selectedUrls && input.selectedUrls.length > 0) {
+      const keep = new Set(input.selectedUrls)
+      const rows = all<{ id: number; remote_url: string | null }>('SELECT id, remote_url FROM calendars WHERE source_id = ?', id)
+      for (const r of rows) {
+        if (r.remote_url && !keep.has(r.remote_url)) {
+          run('UPDATE calendars SET enabled = 0 WHERE id = ?', r.id)
+        }
+      }
+    }
   } catch (e) {
     run('DELETE FROM cal_sources WHERE id = ?', id)
     dropClient(id)
@@ -165,6 +186,15 @@ async function addCaldav(input: CalendarSourceInput): Promise<number> {
       throw new Error(t('Could not save the password {where}: {error}', { where: secretStoreName(), error: (e as Error).message }))
     }
     upsertRemoteCalendars(src, remote)
+    if (input.selectedUrls && input.selectedUrls.length > 0) {
+      const keep = new Set(input.selectedUrls)
+      const rows = all<{ id: number; remote_url: string | null }>('SELECT id, remote_url FROM calendars WHERE source_id = ?', id)
+      for (const r of rows) {
+        if (r.remote_url && !keep.has(r.remote_url)) {
+          run('UPDATE calendars SET enabled = 0 WHERE id = ?', r.id)
+        }
+      }
+    }
   } catch (e) {
     run('DELETE FROM cal_sources WHERE id = ?', id)
     deleteSecret(calSourceSecretKey(id))
@@ -240,6 +270,77 @@ export function removeCalendarSource(id: number): void {
   ensureDefaultCalendar()
   record('ui', 'calendar.source-remove', id, { kind: src.kind, name: src.name })
   notifyChanged()
+}
+
+/** Connect to a CalDAV server (e.g. iCloud, mailbox.org, Nextcloud) and list its calendars without saving yet. */
+export async function probeCaldavCalendars(input: { url?: string; username: string; password: string }): Promise<RemoteCalendarChoice[]> {
+  const server = caldavServerFor(input.url, input.username)
+  if (!server) throw new Error(t('Enter the CalDAV server address (e.g. https://server/remote.php/dav for Nextcloud).'))
+  const username = (input.username || '').trim()
+  const password = input.password || ''
+  if (!username) throw new Error(t('Enter the username (usually the email address).'))
+  if (!password) throw new Error(t('Enter the password (for iCloud: an app-specific password from appleid.apple.com).'))
+  const client = await connectDav({ serverUrl: server.url, username, password })
+  const dummySrc: SourceRow = {
+    id: 0,
+    account_id: null,
+    kind: 'caldav',
+    url: server.url,
+    username,
+    name: server.label,
+    enabled: 1,
+    last_sync: null,
+    last_error: null,
+    created_at: now(),
+  }
+  const remote = await listRemoteCalendars(dummySrc, { client, key: '', at: Date.now(), primaryOnly: false })
+  if (!remote.length) throw new Error(t('No calendars with events were found on this account.'))
+  return remote.map((r) => ({
+    url: r.url,
+    name: r.name,
+    color: r.color,
+    readonly: r.readonly,
+  }))
+}
+
+/** Import one or more VEVENTs from an .ics file into a writable calendar. */
+export async function importIcsEvents(calendarId: number, icsText: string, actor = 'ui'): Promise<{ imported: number }> {
+  const cal = getCalendarRow(calendarId) as CalRow | undefined
+  if (!cal) throw new Error(t('Calendar does not exist.'))
+  const src = getSource(cal.source_id)
+  if (!src || !isWritable(cal, src)) throw new Error(t('This calendar is read-only.'))
+  const vcal = parseIcs(icsText)
+  const vevents = vcal.getAllSubcomponents('vevent')
+  if (!vevents.length) throw new Error(t('No events were found in this .ics file.'))
+  const vtimezones = vcal.getAllSubcomponents('vtimezone')
+
+  // Group by UID (master + recurrence overrides stay in one resource)
+  const byUid = new Map<string, ICAL.Component[]>()
+  for (const vev of vevents) {
+    let uid = String(vev.getFirstPropertyValue('uid') ?? '').trim()
+    if (!uid) {
+      uid = `${crypto.randomUUID()}@kito.mail`
+      vev.updatePropertyWithValue('uid', uid)
+    }
+    const list = byUid.get(uid) || []
+    list.push(vev)
+    byUid.set(uid, list)
+  }
+
+  let imported = 0
+  for (const [uid, comps] of byUid) {
+    const single = new ICAL.Component(['vcalendar', [], []])
+    single.updatePropertyWithValue('version', '2.0')
+    single.updatePropertyWithValue('prodid', '-//Kito//Calendar//EN')
+    for (const tz of vtimezones) single.addSubcomponent(new ICAL.Component(tz.toJSON()))
+    for (const c of comps) single.addSubcomponent(new ICAL.Component(c.toJSON()))
+    const existing = get<EventRow>('SELECT * FROM events WHERE calendar_id = ? AND uid = ? LIMIT 1', cal.id, uid) ?? null
+    await writeResource(cal, src, uid, single.toString(), existing)
+    imported++
+  }
+  record(actor, 'calendar.import-ics', cal.id, { imported })
+  notifyChanged()
+  return { imported }
 }
 
 /**

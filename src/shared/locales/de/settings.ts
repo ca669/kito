@@ -472,6 +472,16 @@ export default {
     'Open source (MIT license):': 'Open Source (MIT-Lizenz):',
     'report a bug': 'Fehler melden',
     'App data:': 'App-Daten:',
+    Update: 'Update',
+    'Check for updates': 'Nach Updates suchen',
+    'Checking…': 'Prüfe…',
+    'Couldn’t check for updates: {error}': 'Update-Prüfung fehlgeschlagen: {error}',
+    'You’re up to date (v{version}).': 'Du bist auf dem neuesten Stand (v{version}).',
+    'Kito v{version} is available': 'Kito v{version} ist verfügbar',
+    'Current: v{version}': 'Aktuell: v{version}',
+    'Release notes': 'Release Notes',
+    Download: 'Herunterladen',
+    'Skip this version': 'Diese Version überspringen',
   },
   plurals: {
     'Applied to {n} existing conversation': [

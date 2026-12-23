@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify'
 import {
-  Bell, Bot, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, KeyRound, Lock, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
+  Bell, Bot, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, KeyRound, Lock, Server, Smartphone, Unplug, Copy, Inbox, Keyboard, Mail, Palette, PenLine, Plus, RefreshCw, Search, Sparkles, Trash2, Wand2, Workflow, X, Info, FileText,
 } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
 import type { TaskIntegrationView, TaskProvider } from '../../../core/integrations'
@@ -14,6 +14,7 @@ import { useNarrow } from '../lib/narrow'
 import { useStore } from '../lib/store'
 import AccountWizard from './AccountWizard'
 import { Button, cx, Field, IconButton, inputCls, Modal, Select, Spinner, Toggle } from '../components/ui'
+import type { UpdateCheckResult } from '../../../shared/updates'
 import { APP_VERSION } from '../../../shared/version'
 
 type Tab = 'accounts' | 'server' | 'general' | 'inbox' | 'notifications' | 'signatures' | 'templates' | 'rules' | 'pgp' | 'ai' | 'agents' | 'calendars' | 'integrations' | 'shortcuts' | 'about'
@@ -682,7 +683,7 @@ function SignaturesTab() {
             <div className="truncate text-[12px] text-muted">{s.html.replace(/<[^>]+>/g, ' ')}</div>
           </div>
           <Button size="sm" onClick={() => setEdit(s)}>{t('Edit')}</Button>
-          <IconButton onClick={async () => window.confirm(t('Delete this signature?')) && (await api.deleteSignature(s.id), void load())}><Trash2 size={14} /></IconButton>
+          <IconButton danger onClick={async () => window.confirm(t('Delete this signature?')) && (await api.deleteSignature(s.id), void load())}><Trash2 size={14} /></IconButton>
         </div>
       ))}
       <div className="py-2"><Button size="sm" variant="ghost" onClick={() => setEdit({ name: t('My signature'), html: '' })}><Plus size={14} /> {t('New signature')}</Button></div>
@@ -737,7 +738,7 @@ function TemplatesTab() {
             <div className="truncate text-[12px] text-muted">{tpl.subject} {tpl.placeholders.length ? `· ${t('fields: {list}', { list: tpl.placeholders.join(', ') })}` : ''}</div>
           </div>
           <Button size="sm" onClick={() => setEdit({ ...tpl, body: (tpl.html || '').replace(/<br\s*\/?>/g, '\n').replace(/<\/p>\s*<p>/g, '\n\n').replace(/<[^>]+>/g, '') })}>{t('Edit')}</Button>
-          <IconButton onClick={async () => window.confirm(t('Delete this template?')) && (await api.deleteTemplate(tpl.id), void load())}><Trash2 size={14} /></IconButton>
+          <IconButton danger onClick={async () => window.confirm(t('Delete this template?')) && (await api.deleteTemplate(tpl.id), void load())}><Trash2 size={14} /></IconButton>
         </div>
       ))}
       <div className="py-2"><Button size="sm" variant="ghost" onClick={() => setEdit({ name: t('New template'), subject: '', body: '' })}><Plus size={14} /> {t('New template')}</Button></div>
@@ -807,7 +808,7 @@ function RulesTab() {
             toast({ level: 'success', message: tp(n, 'Applied to {n} existing conversation', 'Applied to {n} existing conversations') })
           }}>{t('Apply now')}</Button>
           <Button size="sm" onClick={() => (setEdit(r), setTestCount(null))}>{t('Edit')}</Button>
-          <IconButton onClick={async () => window.confirm(t('Delete this rule?')) && (await api.deleteRule(r.id), void load())}><Trash2 size={14} /></IconButton>
+          <IconButton danger onClick={async () => window.confirm(t('Delete this rule?')) && (await api.deleteRule(r.id), void load())}><Trash2 size={14} /></IconButton>
         </div>
       ))}
       <div className="py-2"><Button size="sm" variant="ghost" onClick={() => (setEdit({ name: t('New rule'), match: 'all', conditions: [{ field: 'from', op: 'contains', value: '' }], actions: [{ type: 'archive' }] }), setTestCount(null))}><Plus size={14} /> {t('New rule')}</Button></div>
@@ -1129,9 +1130,30 @@ function AgentsTab() {
 function CalendarsTab() {
   const [st, set] = useSettings()
   const [sources, setSources] = useState<Awaited<ReturnType<typeof api.listCalendarSources>>>([])
+  const [openTalkRoom, setOpenTalkRoom] = useState('')
+  const [savedRoom, setSavedRoom] = useState('')
+  const [roomOpen, setRoomOpen] = useState(false)
   const toast = useStore((s) => s.toast)
   const load = async () => setSources(await api.listCalendarSources())
-  useEffect(() => void load(), [])
+  useEffect(() => {
+    void load()
+    void api.getKV('meetings.opentalkRoomUrl', '').then((v) => {
+      const url = typeof v === 'string' ? v : ''
+      setOpenTalkRoom(url)
+      setSavedRoom(url)
+    })
+  }, [])
+  const saveRoom = async (clear = false) => {
+    const next = clear ? '' : openTalkRoom.trim()
+    if (next && !/^https?:\/\//i.test(next)) {
+      toast({ level: 'error', message: t('Please enter a valid https:// room URL.') })
+      return
+    }
+    await api.setKV('meetings.opentalkRoomUrl', next || null)
+    setOpenTalkRoom(next)
+    setSavedRoom(next)
+    toast({ level: 'success', message: t('Saved') })
+  }
   const remVal = st.calendarDefaultReminderMin == null ? 'none' : String(st.calendarDefaultReminderMin)
   return (
     <>
@@ -1153,6 +1175,82 @@ function CalendarsTab() {
         </Field>
         <Toggle checked={st.calendarNotifications !== false} onChange={(v) => set({ calendarNotifications: v })} label={t('Show notifications for calendar events')} />
       </Section>
+
+      <div className="mb-6">
+        <div className="mb-1 px-0.5 text-[13.5px] font-semibold text-fg">{t('Meeting links')}</div>
+        <div className="mb-2.5 px-0.5 text-[12.5px] leading-relaxed text-muted">
+          {t('Save your personal mailbox.org / OpenTalk room URL to insert it into calendar events with one click without creating duplicate OpenTalk meetings.')}
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface transition-colors">
+          <button
+            type="button"
+            onClick={() => setRoomOpen((v) => !v)}
+            className="flex w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-hover/60"
+          >
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[12px] font-bold text-white shadow-sm"
+              style={{ background: '#0284c7' }}
+            >
+              OT
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[13.5px] font-semibold text-fg">mailbox.org (OpenTalk)</span>
+                {savedRoom ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success">
+                    <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                    {t('Configured')}
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-faint">
+                    {t('Not set')}
+                  </span>
+                )}
+              </div>
+              <div className="mt-0.5 truncate text-[12px] text-muted">
+                {savedRoom || t('Personal room URL for one-click calendar meetings')}
+              </div>
+            </div>
+            <span className="text-muted">
+              {roomOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+            </span>
+          </button>
+
+          {roomOpen && (
+            <div className="border-t border-line bg-bg/40 px-4 py-4">
+              <Field label={t('Personal mailbox.org / OpenTalk room URL')}>
+                <input
+                  className={inputCls}
+                  value={openTalkRoom}
+                  placeholder="https://meet.mailbox.org/room/…"
+                  onChange={(e) => setOpenTalkRoom(e.target.value)}
+                />
+              </Field>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
+                <button
+                  type="button"
+                  onClick={() => void window.octo.openExternal('https://meet.mailbox.org/')}
+                  className="inline-flex items-center gap-1 text-[12px] text-accent hover:underline"
+                >
+                  meet.mailbox.org
+                  <ExternalLink size={12} />
+                </button>
+                <div className="flex items-center gap-2">
+                  {savedRoom && (
+                    <Button size="sm" variant="ghost" onClick={() => void saveRoom(true)}>
+                      {t('Clear')}
+                    </Button>
+                  )}
+                  <Button size="sm" variant="primary" disabled={openTalkRoom.trim() === savedRoom} onClick={() => void saveRoom(false)}>
+                    {t('Save')}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
       <Section title={t('Calendar sources')} hint={t('Google Calendar is added automatically for accounts signed in with Google OAuth. Add others (iCloud, Fastmail, Nextcloud, ICS, local) in the Calendar view.')}>
         {sources.map((s) => (
           <div key={s.id} className="flex items-center gap-3 border-b border-line py-2 last:border-0">
@@ -1161,7 +1259,7 @@ function CalendarsTab() {
               <div className="text-[12px] text-muted">{s.last_error ? <span className="text-danger">{s.last_error}</span> : s.last_sync ? t('synced {when}', { when: fullDate(s.last_sync) }) : ''}</div>
             </div>
             <IconButton title={t('Sync')} onClick={() => void api.syncCalendars(s.id).then(load).catch((e) => toast({ level: 'error', message: errorText(e) }))}><RefreshCw size={14} /></IconButton>
-            <IconButton title={t('Remove')} onClick={async () => window.confirm(t('Remove this calendar source?')) && (await api.removeCalendarSource(s.id), void load())}><Trash2 size={14} /></IconButton>
+            <IconButton danger title={t('Remove')} onClick={async () => window.confirm(t('Remove this calendar source?')) && (await api.removeCalendarSource(s.id), void load())}><Trash2 size={14} /></IconButton>
           </div>
         ))}
         {!sources.length && <div className="py-2 text-[12.5px] text-muted">{t('No calendars.')}</div>}
@@ -1687,6 +1785,7 @@ function PgpTab() {
                 <Copy size={13} /> {t('Copy public key')}
               </Button>
               <IconButton
+                danger
                 title={t('Delete')}
                 onClick={async () => {
                   if (window.confirm(t('Delete this OpenPGP key?'))) {
@@ -1810,6 +1909,7 @@ function PgpTab() {
                 <div className="truncate font-mono text-[11.5px] text-faint">{k.fingerprint.match(/.{1,4}/g)?.join(' ')}</div>
               </div>
               <IconButton
+                danger
                 title={t('Delete')}
                 onClick={async () => {
                   if (window.confirm(t('Delete this OpenPGP key?'))) {
@@ -1830,16 +1930,67 @@ function PgpTab() {
 
 function AboutTab() {
   const [dir, setDir] = useState('')
+  const [checking, setChecking] = useState(false)
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null)
+  const [updateErr, setUpdateErr] = useState<string | null>(null)
+
   useEffect(() => void window.octo.dataDir().then(setDir), [])
+
+  const checkUpdates = async () => {
+    setChecking(true)
+    setUpdateErr(null)
+    try {
+      const res = (await window.octo.checkForUpdates()) as UpdateCheckResult
+      setUpdateInfo(res)
+    } catch (e) {
+      setUpdateErr(errorText(e))
+    } finally {
+      setChecking(false)
+    }
+  }
+
   return (
     <Section title={`Kito ${APP_VERSION}`}>
       <div className="flex items-center gap-3.5 py-2">
         <img src={logo} alt="Kito" className="h-12 w-12 shrink-0 rounded-2xl" draggable={false} />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="text-[15px] font-semibold">Kito {APP_VERSION}</div>
           <div className="mt-0.5 text-[13px] text-muted">{t('A free email client with Smart Inbox, Gatekeeper, AI, a calendar and access for AI agents.')}</div>
         </div>
+        <Button size="sm" variant="soft" disabled={checking} onClick={() => void checkUpdates()}>
+          <RefreshCw size={13} className={cx(checking && 'animate-spin')} />
+          {checking ? t('Checking…') : t('Check for updates')}
+        </Button>
       </div>
+      {updateErr && (
+        <div className="mb-2 rounded-lg border border-danger/25 bg-danger/10 px-3 py-2 text-[12.5px] text-danger">
+          {t('Couldn’t check for updates: {error}', { error: updateErr })}
+        </div>
+      )}
+      {updateInfo && !updateInfo.hasUpdate && (
+        <div className="mb-2 flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-3 py-2 text-[12.5px] text-success">
+          <Check size={14} />
+          {t('You’re up to date (v{version}).', { version: updateInfo.current })}
+        </div>
+      )}
+      {updateInfo && updateInfo.hasUpdate && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/30 bg-accent-soft/60 px-3 py-2.5 text-[12.5px]">
+          <div className="min-w-0">
+            <div className="font-semibold text-fg">{t('Kito v{version} is available', { version: updateInfo.latest })}</div>
+            <div className="text-[12px] text-muted">{t('Current: v{version}', { version: updateInfo.current })}</div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="ghost" onClick={() => void window.octo.openExternal(updateInfo.url)}>
+              <ExternalLink size={13} />
+              {t('Release notes')}
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => void window.octo.openExternal(updateInfo.downloadUrl || updateInfo.url)}>
+              <Download size={13} />
+              {t('Download')}
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="border-t border-line py-2 text-[12.5px] text-muted">
         {t('Open source (MIT license):')}{' '}
         <button className="text-accent hover:underline" onClick={() => void window.octo.openExternal('https://github.com/ca669/kito')}>github.com/ca669/kito</button>

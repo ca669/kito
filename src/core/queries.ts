@@ -236,7 +236,10 @@ function rowToMessage(m: Row, atts: AttachmentInfo[], body?: Row): MessageView {
     attachments: atts,
     list_unsubscribe: m.list_unsubscribe,
     list_unsubscribe_post: m.list_unsubscribe_post,
-    calendar_part: m.calendar_part,
+    calendar_part:
+      m.calendar_part ||
+      atts.find((a) => a.mime === 'text/calendar' || a.mime === 'application/ics' || a.filename.toLowerCase().endsWith('.ics'))?.part ||
+      null,
     category: m.category,
     labels: parseJson<string[]>(m.gm_labels, []).filter((l) => !l.startsWith('\\')),
   }

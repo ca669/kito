@@ -23,21 +23,25 @@ export function Button({ variant = 'soft', size = 'md', className, ...p }: BtnPr
         variant === 'soft' && 'bg-surface-2 text-fg border border-line hover:bg-hover',
         variant === 'ghost' && 'text-fg hover:bg-hover',
         variant === 'outline' && 'border border-line text-fg hover:bg-hover',
-        variant === 'danger' && 'bg-danger text-white hover:brightness-110',
+        variant === 'danger' && 'bg-danger/10 text-danger border border-danger/25 hover:bg-danger/18 hover:border-danger/35',
         className,
       )}
     />
   )
 }
 
-export function IconButton({ className, active, size = 'md', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean; size?: 'sm' | 'md' }) {
+export function IconButton({ className, active, danger, size = 'md', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean; danger?: boolean; size?: 'sm' | 'md' }) {
   return (
     <button
       {...p}
       className={cx(
-        'inline-flex items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-40',
+        'inline-flex items-center justify-center rounded-lg transition-colors disabled:opacity-40',
         size === 'sm' ? 'h-7 w-7' : 'h-8 w-8',
-        active && 'bg-accent-soft text-accent',
+        danger
+          ? 'text-danger hover:bg-danger/15 hover:text-danger'
+          : active
+            ? 'bg-accent-soft text-accent'
+            : 'text-muted hover:bg-hover hover:text-fg',
         className,
       )}
     />

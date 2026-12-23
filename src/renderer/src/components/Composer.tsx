@@ -696,7 +696,7 @@ export default function Composer({ request, standalone = false }: { request: Com
             <Clock size={12} /> {t('reminder {when}', { when: formatWhen(remindAt) })}
           </span>
         )}
-        <IconButton size="sm" title={t('Delete draft')} onClick={() => void discard()} className="text-muted hover:text-danger">
+        <IconButton size="sm" danger title={t('Delete draft')} onClick={() => void discard()}>
           <Trash2 size={15} />
         </IconButton>
       </div>
