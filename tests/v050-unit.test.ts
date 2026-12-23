@@ -148,6 +148,9 @@ describe('OpenCode AI Provider (mocked HTTP server)', () => {
                 claudeModel: 'claude-opus-5-5',
                 opencodeUrl: mockUrl,
                 opencodeModel: 'big-pickle',
+                cliTool: 'claude',
+                cliCommand: '',
+                cliModel: '',
                 smartCategorize: false,
                 autoSummaries: false,
                 replyLanguage: 'auto',
@@ -224,6 +227,147 @@ describe('OpenCode AI Provider (mocked HTTP server)', () => {
         await assert.rejects(
             () => complete({ provider: 'opencode', system: 's', messages: [{ role: 'user', content: 'hi' }] }),
             /No OpenCode API key/i,
+        )
+    })
+})
+
+describe('Local CLI AI Provider (Claude & Codex headless)', () => {
+    const tmpBinDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kito-mock-cli-'))
+    const mockClaude = path.join(tmpBinDir, 'mock-claude.mjs')
+    const mockCodex = path.join(tmpBinDir, 'mock-codex.mjs')
+
+    before(() => {
+        fs.writeFileSync(
+            mockClaude,
+            `#!${process.execPath}
+const args = process.argv.slice(2);
+const streaming = args.includes('stream-json');
+if (!args.includes('--tools')) process.exit(2);
+let input = '';
+process.stdin.on('data', (c) => input += c);
+process.stdin.on('end', () => {
+    if (streaming) {
+        console.log(JSON.stringify({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Hallo ' } }));
+        console.log(JSON.stringify({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Claude CLI!' } }));
+    } else {
+        console.log(JSON.stringify({ result: 'Antwort von Claude CLI: ' + input.trim() }));
+    }
+});
+`,
+            { mode: 0o755 },
+        )
+        fs.writeFileSync(
+            mockCodex,
+            `#!${process.execPath}
+import fs from 'node:fs';
+const args = process.argv.slice(2);
+const outIdx = args.indexOf('--output-last-message');
+if (outIdx < 0 || !args.includes('read-only')) process.exit(2);
+const outFile = args[outIdx + 1];
+let input = '';
+process.stdin.on('data', (c) => input += c);
+process.stdin.on('end', () => {
+    fs.writeFileSync(outFile, 'Antwort von Codex CLI: ' + input.trim().split('\\n').pop());
+});
+`,
+            { mode: 0o755 },
+        )
+    })
+
+    after(() => {
+        fs.rmSync(tmpBinDir, { recursive: true, force: true })
+    })
+
+    it('runs Claude CLI headless with tools disabled (non-streaming and streaming)', async () => {
+        updateSettings({
+            ai: {
+                provider: 'cli',
+                ollamaUrl: 'http://127.0.0.1:11434',
+                ollamaModel: 'gemma3:12b',
+                ollamaEmbedModel: '',
+                claudeModel: 'claude-opus-5-5',
+                opencodeUrl: 'https://opencode.ai/inference/openai/v1',
+                opencodeModel: 'gpt-6-luna',
+                cliTool: 'claude',
+                cliCommand: mockClaude,
+                cliModel: 'sonnet',
+                smartCategorize: false,
+                autoSummaries: false,
+                replyLanguage: 'de',
+                persona: '',
+            },
+        })
+        const res = await complete({
+            provider: 'cli',
+            system: 'Antworte auf Deutsch.',
+            messages: [{ role: 'user', content: 'Testnachricht' }],
+        })
+        assert.equal(res.provider, 'cli:claude')
+        assert.equal(res.model, 'sonnet')
+        assert.equal(res.text, 'Antwort von Claude CLI: Testnachricht')
+
+        const deltas: string[] = []
+        const streamed = await complete({
+            provider: 'cli',
+            system: 'Stream',
+            messages: [{ role: 'user', content: 'Hi' }],
+            onDelta: (d) => deltas.push(d),
+        })
+        assert.deepEqual(deltas, ['Hallo ', 'Claude CLI!'])
+        assert.equal(streamed.text, 'Hallo Claude CLI!')
+    })
+
+    it('runs Codex CLI headless in read-only sandbox and reads --output-last-message', async () => {
+        updateSettings({
+            ai: {
+                provider: 'cli',
+                ollamaUrl: 'http://127.0.0.1:11434',
+                ollamaModel: 'gemma3:12b',
+                ollamaEmbedModel: '',
+                claudeModel: 'claude-opus-5-5',
+                opencodeUrl: 'https://opencode.ai/inference/openai/v1',
+                opencodeModel: 'gpt-6-luna',
+                cliTool: 'codex',
+                cliCommand: mockCodex,
+                cliModel: 'o4-mini',
+                smartCategorize: false,
+                autoSummaries: false,
+                replyLanguage: 'de',
+                persona: '',
+            },
+        })
+        const res = await complete({
+            provider: 'cli',
+            system: 'System',
+            messages: [{ role: 'user', content: 'Bitte zusammenfassen' }],
+        })
+        assert.equal(res.provider, 'cli:codex')
+        assert.equal(res.model, 'o4-mini')
+        assert.equal(res.text, 'Antwort von Codex CLI: Bitte zusammenfassen')
+    })
+
+    it('returns a clear error when the CLI binary does not exist', async () => {
+        updateSettings({
+            ai: {
+                provider: 'cli',
+                ollamaUrl: 'http://127.0.0.1:11434',
+                ollamaModel: 'gemma3:12b',
+                ollamaEmbedModel: '',
+                claudeModel: 'claude-opus-5-5',
+                opencodeUrl: 'https://opencode.ai/inference/openai/v1',
+                opencodeModel: 'gpt-6-luna',
+                cliTool: 'claude',
+                cliCommand: '/nonexistent/path/to/claude-missing',
+                cliModel: '',
+                smartCategorize: false,
+                autoSummaries: false,
+                replyLanguage: 'de',
+                persona: '',
+            },
+        })
+        await assert.rejects(
+            () => complete({ provider: 'cli', system: 's', messages: [{ role: 'user', content: 'hi' }] }),
+            /was not found/i,
         )
     })
 })

@@ -416,13 +416,16 @@ export interface AppSettings {
   launchAtLogin: boolean
   minimizeToTray: boolean
   ai: {
-    provider: 'ollama' | 'claude' | 'opencode' | 'off'
+    provider: 'ollama' | 'claude' | 'opencode' | 'cli' | 'off'
     ollamaUrl: string
     ollamaModel: string
     ollamaEmbedModel: string
     claudeModel: string
     opencodeUrl: string
     opencodeModel: string
+    cliTool: 'claude' | 'codex'
+    cliCommand: string
+    cliModel: string
     smartCategorize: boolean
     autoSummaries: boolean
     replyLanguage: 'auto' | 'de' | 'en' | 'pl'

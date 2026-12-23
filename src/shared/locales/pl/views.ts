@@ -214,6 +214,26 @@ const dict: Dictionary = {
     Change: 'Zmień',
     'Show key': 'Pokaż klucz',
     'Hide key': 'Ukryj klucz',
+    'Local CLI': 'Lokalne CLI',
+    'Claude / Codex (Beta)': 'Claude / Codex (Beta)',
+    Detected: 'Wykryto',
+    'Not found': 'Nie znaleziono',
+    'Local CLI (Experimental)': 'Lokalne CLI (Eksperymentalne)',
+    'Runs your locally installed official Claude Code or Codex CLI headless in an empty temp folder with tools disabled. Slower than an API (~2–4 s startup) and subject to your CLI provider’s terms of service.':
+      'Uruchamia lokalnie zainstalowane oficjalne CLI Claude Code lub Codex w trybie headless w pustym katalogu tymczasowym bez dostępu do narzędzi. Wolniejsze niż API (~2–4 s startu) — przestrzegaj regulaminu dostawcy.',
+    'CLI tool': 'Narzędzie CLI',
+    'Model (optional)': 'Model (opcjonalnie)',
+    'Leave empty to use the CLI’s default model (e.g. sonnet, haiku, o4-mini).':
+      'Zostaw puste, aby użyć domyślnego modelu CLI (np. sonnet, haiku, o4-mini).',
+    'Binary path (optional)': 'Ścieżka do programu (opcjonalnie)',
+    'Auto-detected: {path}': 'Wykryto automatycznie: {path}',
+    'Not found on PATH — enter the full path to the executable.':
+      'Nie znaleziono w PATH — podaj pełną ścieżkę do pliku wykonywalnego.',
+    'Local CLI ({tool}) timed out after 90 s.': 'Lokalne CLI ({tool}) przekroczyło limit czasu 90 s.',
+    Aborted: 'Przerwano',
+    'CLI binary “{bin}” was not found. Install it or set its path in Settings → AI.':
+      'Nie znaleziono programu CLI „{bin}”. Zainstaluj go lub podaj ścieżkę w Ustawieniach → AI.',
+    'Unknown error': 'Nieznany błąd',
     'Choose from models returned by the OpenCode API or type any model ID below.':
       'Wybierz model z listy OpenCode API lub wpisz dowolne ID modelu poniżej.',
     'Custom model ID (e.g. big-pickle, gpt-5.2, claude-sonnet-4-5)':

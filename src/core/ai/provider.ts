@@ -1,4 +1,9 @@
-// LLM access: local Ollama by default, OpenCode API or Anthropic Claude when configured.
+// LLM access: local Ollama, OpenCode Inference API, Anthropic Claude, or optional local CLI (Claude Code / Codex).
+import { spawn } from 'node:child_process'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import Anthropic from '@anthropic-ai/sdk'
 import { t } from '../../shared/i18n'
 import type { AiResult } from '../../shared/types'
@@ -19,7 +24,7 @@ export interface CompleteOptions {
   /** Claude effort level; small tasks (classification, quick replies) use 'low' */
   effort?: 'low' | 'medium' | 'high'
   signal?: AbortSignal
-  provider?: 'ollama' | 'claude' | 'opencode'
+  provider?: 'ollama' | 'claude' | 'opencode' | 'cli'
 }
 
 export function claudeModels(): { id: string; label: string }[] {
@@ -113,7 +118,39 @@ export async function opencodeModels(): Promise<{ id: string; label: string }[]>
   return OPENCODE_FALLBACK_MODELS
 }
 
-export function activeProvider(): 'ollama' | 'claude' | 'opencode' | 'off' {
+function findExecutable(name: string): string | null {
+  const isWin = process.platform === 'win32'
+  const home = os.homedir()
+  const envDirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean)
+  const extraDirs = isWin
+    ? [path.join(home, 'AppData', 'Roaming', 'npm')]
+    : ['/opt/homebrew/bin', '/usr/local/bin', path.join(home, '.local', 'bin'), path.join(home, '.npm-global', 'bin'), path.join(home, '.volta', 'bin')]
+  const dirs = [...new Set([...envDirs, ...extraDirs])]
+  const exts = isWin ? ['.cmd', '.exe', '.bat', ''] : ['']
+  for (const dir of dirs) {
+    for (const ext of exts) {
+      const candidate = path.join(dir, name + ext)
+      try {
+        fs.accessSync(candidate, fs.constants.X_OK)
+        if (fs.statSync(candidate).isFile()) {
+          return candidate
+        }
+      } catch {
+        /* not here */
+      }
+    }
+  }
+  return null
+}
+
+export function detectLocalClis(): { claude: string | null; codex: string | null } {
+  return {
+    claude: findExecutable('claude'),
+    codex: findExecutable('codex'),
+  }
+}
+
+export function activeProvider(): 'ollama' | 'claude' | 'opencode' | 'cli' | 'off' {
   return getSettings().ai.provider
 }
 
@@ -126,7 +163,209 @@ export async function complete(opts: CompleteOptions): Promise<AiResult> {
   if (provider === 'opencode') {
     return completeOpencode(opts)
   }
+  if (provider === 'cli') {
+    return completeCli(opts)
+  }
   return completeOllama(opts)
+}
+
+function formatTranscript(messages: ChatTurn[]): string {
+  if (messages.length === 1) {
+    return messages[0].content
+  }
+  return messages.map((m) => `${m.role === 'assistant' ? 'Assistant' : 'User'}:\n${m.content}`).join('\n\n')
+}
+
+async function completeCli(opts: CompleteOptions): Promise<AiResult> {
+  const s = getSettings().ai
+  const tool: 'claude' | 'codex' = s.cliTool === 'codex' ? 'codex' : 'claude'
+  const detected = detectLocalClis()
+  const bin = (s.cliCommand || '').trim() || detected[tool] || tool
+  const model = (s.cliModel || '').trim()
+  const sandboxDir = path.join(os.tmpdir(), 'kito-ai-cli-sandbox')
+  fs.mkdirSync(sandboxDir, { recursive: true })
+
+  const userPrompt = formatTranscript(opts.messages)
+  const outFile = tool === 'codex' ? path.join(sandboxDir, `codex-${crypto.randomUUID()}.txt`) : null
+
+  const args: string[] = []
+  let stdinPayload = userPrompt
+  if (tool === 'claude') {
+    args.push('-p', '--tools', '', '--no-session-persistence', '--system-prompt', opts.system)
+    if (opts.onDelta) {
+      args.push('--output-format', 'stream-json', '--verbose')
+    } else {
+      args.push('--output-format', 'json')
+    }
+    if (model) {
+      args.push('--model', model)
+    }
+  } else {
+    args.push('exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--ephemeral', '--output-last-message', outFile!)
+    if (model) {
+      args.push('-m', model)
+    }
+    args.push('-')
+    stdinPayload = `${opts.system}\n\n${userPrompt}`
+  }
+
+  return new Promise<AiResult>((resolve, reject) => {
+    const child = spawn(bin, args, {
+      cwd: sandboxDir,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, NO_COLOR: '1' },
+    })
+
+    let stdout = ''
+    let stderr = ''
+    let streamed = ''
+    let lineBuf = ''
+    let settled = false
+
+    const cleanup = () => {
+      if (outFile) {
+        try {
+          fs.rmSync(outFile, { force: true })
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    const doneErr = (err: Error) => {
+      if (settled) {
+        return
+      }
+      settled = true
+      clearTimeout(timer)
+      cleanup()
+      reject(err)
+    }
+
+    const timer = setTimeout(() => {
+      try {
+        child.kill('SIGTERM')
+      } catch {
+        /* ignore */
+      }
+      doneErr(new Error(t('Local CLI ({tool}) timed out after 90 s.', { tool })))
+    }, 90_000)
+
+    if (opts.signal) {
+      opts.signal.addEventListener(
+        'abort',
+        () => {
+          try {
+            child.kill('SIGTERM')
+          } catch {
+            /* ignore */
+          }
+          doneErr(new Error(t('Aborted')))
+        },
+        { once: true },
+      )
+    }
+
+    child.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code === 'ENOENT') {
+        doneErr(new Error(t('CLI binary “{bin}” was not found. Install it or set its path in Settings → AI.', { bin })))
+      } else {
+        doneErr(new Error(`CLI (${tool}): ${err.message}`))
+      }
+    })
+
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8')
+    })
+
+    child.stdout.on('data', (chunk: Buffer) => {
+      const piece = chunk.toString('utf8')
+      stdout += piece
+      if (tool === 'claude' && opts.onDelta) {
+        lineBuf += piece
+        let nl: number
+        while ((nl = lineBuf.indexOf('\n')) >= 0) {
+          const line = lineBuf.slice(0, nl).trim()
+          lineBuf = lineBuf.slice(nl + 1)
+          if (!line) {
+            continue
+          }
+          try {
+            const ev = JSON.parse(line) as {
+              type?: string
+              delta?: { type?: string; text?: string }
+              event?: { delta?: { text?: string } }
+              message?: { content?: { type?: string; text?: string }[] }
+              result?: string
+            }
+            const deltaText = ev.delta?.text || ev.event?.delta?.text || ''
+            if (deltaText) {
+              streamed += deltaText
+              opts.onDelta(deltaText)
+            } else if (ev.type === 'assistant' && Array.isArray(ev.message?.content)) {
+              const full = ev.message.content.filter((c) => c.type === 'text').map((c) => c.text || '').join('')
+              if (full.length > streamed.length) {
+                const diff = full.slice(streamed.length)
+                streamed = full
+                opts.onDelta(diff)
+              }
+            } else if (ev.type === 'result' && typeof ev.result === 'string' && !streamed) {
+              streamed = ev.result
+              opts.onDelta(ev.result)
+            }
+          } catch {
+            /* ignore non-JSON progress lines */
+          }
+        }
+      }
+    })
+
+    child.on('close', (code) => {
+      if (settled) {
+        return
+      }
+      settled = true
+      clearTimeout(timer)
+      try {
+        if (code !== 0) {
+          const detail = (stderr || stdout).trim().slice(0, 260)
+          cleanup()
+          reject(new Error(`CLI (${tool}, exit ${code}): ${detail || t('Unknown error')}`))
+          return
+        }
+        let text = ''
+        if (tool === 'codex') {
+          if (outFile && fs.existsSync(outFile)) {
+            text = fs.readFileSync(outFile, 'utf8').trim()
+          }
+          if (!text) {
+            text = stdout.trim()
+          }
+          if (text && opts.onDelta) {
+            opts.onDelta(text)
+          }
+        } else if (streamed) {
+          text = streamed.trim()
+        } else {
+          const raw = stdout.trim()
+          try {
+            const parsed = JSON.parse(raw) as { result?: string; content?: string }
+            text = (parsed.result ?? parsed.content ?? raw).trim()
+          } catch {
+            text = raw
+          }
+        }
+        cleanup()
+        resolve({ text: stripThink(text), provider: `cli:${tool}`, model: model || tool })
+      } catch (e) {
+        cleanup()
+        reject(e as Error)
+      }
+    })
+
+    child.stdin.write(stdinPayload)
+    child.stdin.end()
+  })
 }
 
 async function completeOpencode(opts: CompleteOptions): Promise<AiResult> {

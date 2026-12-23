@@ -6,7 +6,7 @@
 
 ### A fast, local-first desktop mail client with Smart Inbox, OpenPGP, task integrations, AI, calendar, and your own home server.
 
-[![Version](https://img.shields.io/badge/version-0.5.0-2563eb?style=flat-square)](package.json)
+[![Version](https://img.shields.io/badge/version-0.5.1-2563eb?style=flat-square)](package.json)
 [![MIT license](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](LICENSE)
 [![macOS · Windows · Linux](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-18181b?style=flat-square)](#install)
 [![Languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Deutsch%20%C2%B7%20Polski-27272a?style=flat-square)](#features)
@@ -100,7 +100,7 @@ Kito speaks **English, German, and Polish** (follows your OS language automatica
 <img src="docs/screenshots/ai-opencode.png" alt="Kito AI settings with Ollama, OpenCode Inference API, and Claude" width="960" />
 </div>
 
-- Works **100% locally with [Ollama](https://ollama.com)**, with **[OpenCode](https://opencode.ai) Inference API** (`opencode.ai/inference/openai/v1`, live model discovery & streaming), or with **Claude** using your own API key.
+- Works **100% locally with [Ollama](https://ollama.com)**, with **[OpenCode](https://opencode.ai) Inference API** (`opencode.ai/inference/openai/v1`, live model discovery & streaming), with **Claude** using your own API key, or experimentally via your locally installed **Claude Code / Codex CLI** (sandboxed, tools disabled).
 - Thread summaries, reply drafts in your persona/voice, rewrite / shorten / change tone, translate, quick replies, write from a prompt, and **Ask AI** across your entire mailbox with clickable message citations.
 
 ### Home Server *(optional)*

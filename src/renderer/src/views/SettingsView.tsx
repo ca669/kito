@@ -1030,6 +1030,17 @@ function AiTab() {
       statusOk: !!status?.hasClaudeKey,
     },
     {
+      id: 'cli' as const,
+      title: t('Local CLI'),
+      subtitle: t('Claude / Codex (Beta)'),
+      badge: '>_',
+      color: '#0f766e',
+      statusText: status
+        ? (status.cliDetected?.claude || status.cliDetected?.codex ? t('Detected') : t('Not found'))
+        : '…',
+      statusOk: !!(status?.cliDetected?.claude || status?.cliDetected?.codex),
+    },
+    {
       id: 'off' as const,
       title: t('Off'),
       subtitle: t('Disable AI features'),
@@ -1047,7 +1058,7 @@ function AiTab() {
         <div className="mb-2.5 px-0.5 text-[12.5px] leading-relaxed text-muted">
           {t('Summaries, reply drafting, translations, quick replies and questions about your mail.')}
         </div>
-        <div className="grid grid-cols-4 gap-2.5 max-lg:grid-cols-2 max-sm:grid-cols-1">
+        <div className="grid grid-cols-3 gap-2.5 max-lg:grid-cols-2 max-sm:grid-cols-1">
           {providerCards.map((p) => {
             const active = s.ai.provider === p.id
             return (
@@ -1175,6 +1186,61 @@ function AiTab() {
             }}
           />
           <Field label="Model"><Select value={s.ai.claudeModel} onChange={(v) => ai({ claudeModel: v })} options={(status?.claudeModels || []).map((m) => ({ value: m.id, label: m.label }))} /></Field>
+        </Section>
+      )}
+
+      {s.ai.provider === 'cli' && (
+        <Section
+          title={t('Local CLI (Experimental)')}
+          hint={t('Runs your locally installed official Claude Code or Codex CLI headless in an empty temp folder with tools disabled. Slower than an API (~2–4 s startup) and subject to your CLI provider’s terms of service.')}
+        >
+          <Field label={t('CLI tool')}>
+            <SegmentedControl
+              value={s.ai.cliTool || 'claude'}
+              onChange={(v) => ai({ cliTool: v })}
+              options={[
+                {
+                  value: 'claude',
+                  label: status?.cliDetected?.claude ? 'Claude Code ✓' : 'Claude Code (claude)',
+                },
+                {
+                  value: 'codex',
+                  label: status?.cliDetected?.codex ? 'OpenAI Codex ✓' : 'OpenAI Codex (codex)',
+                },
+              ]}
+            />
+          </Field>
+          <Field
+            label={t('Model (optional)')}
+            hint={t('Leave empty to use the CLI’s default model (e.g. sonnet, haiku, o4-mini).')}
+          >
+            <input
+              className={inputCls}
+              value={s.ai.cliModel || ''}
+              onChange={(e) => ai({ cliModel: e.target.value })}
+              placeholder={s.ai.cliTool === 'codex' ? 'o4-mini' : 'sonnet'}
+            />
+          </Field>
+          <Field
+            label={t('Binary path (optional)')}
+            hint={
+              status?.cliDetected?.[s.ai.cliTool || 'claude']
+                ? t('Auto-detected: {path}', { path: status.cliDetected[s.ai.cliTool || 'claude']! })
+                : t('Not found on PATH — enter the full path to the executable.')
+            }
+          >
+            <div className="flex gap-2">
+              <input
+                className={cx(inputCls, 'flex-1 font-mono text-[12.5px]')}
+                value={s.ai.cliCommand || ''}
+                onChange={(e) => ai({ cliCommand: e.target.value })}
+                placeholder={status?.cliDetected?.[s.ai.cliTool || 'claude'] || (s.ai.cliTool === 'codex' ? '/opt/homebrew/bin/codex' : '/opt/homebrew/bin/claude')}
+              />
+              <IconButton title={t('Refresh list')} onClick={() => void load()}>
+                <RefreshCw size={14} />
+              </IconButton>
+            </div>
+          </Field>
         </Section>
       )}
 

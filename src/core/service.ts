@@ -11,7 +11,7 @@ import type {
 import * as accounts from './accounts'
 import * as A from './actions'
 import * as ai from './ai/features'
-import { claudeModels, hasClaudeKey, hasOpencodeKey, ollamaModels, opencodeModels, setClaudeKey, setOpencodeKey } from './ai/provider'
+import { claudeModels, detectLocalClis, hasClaudeKey, hasOpencodeKey, ollamaModels, opencodeModels, setClaudeKey, setOpencodeKey } from './ai/provider'
 import * as cal from './calendar'
 import { syncAllContacts } from './contacts-sync'
 import { all, get, inList, insert, now, run, update } from './db'
@@ -395,6 +395,7 @@ export function createService(actor: ServiceActor) {
         hasClaudeKey: hasClaudeKey(),
         opencodeModels: await opencodeModels(),
         hasOpencodeKey: hasOpencodeKey(),
+        cliDetected: detectLocalClis(),
       }
     },
     setClaudeKey: (key: string | null) => {
