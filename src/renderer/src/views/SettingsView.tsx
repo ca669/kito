@@ -1517,30 +1517,38 @@ function AgentsTab() {
 function CalendarsTab() {
   const [st, set] = useSettings()
   const [sources, setSources] = useState<Awaited<ReturnType<typeof api.listCalendarSources>>>([])
-  const [openTalkRoom, setOpenTalkRoom] = useState('')
-  const [savedRoom, setSavedRoom] = useState('')
+  const [openTalkGuest, setOpenTalkGuest] = useState('')
+  const [openTalkHost, setOpenTalkHost] = useState('')
+  const [savedGuest, setSavedGuest] = useState('')
+  const [savedHost, setSavedHost] = useState('')
   const [roomOpen, setRoomOpen] = useState(false)
   const toast = useStore((s) => s.toast)
   const load = async () => setSources(await api.listCalendarSources())
   useEffect(() => {
     void load()
-    void api.getKV('meetings.opentalkRoomUrl', '').then((v) => {
-      const url = typeof v === 'string' ? v : ''
-      setOpenTalkRoom(url)
-      setSavedRoom(url)
+    void api.getOpenTalkConfig().then((cfg) => {
+      setOpenTalkGuest(cfg.guestUrl)
+      setOpenTalkHost(cfg.hostUrl)
+      setSavedGuest(cfg.guestUrl)
+      setSavedHost(cfg.hostUrl)
     })
   }, [])
   const saveRoom = async (clear = false) => {
-    const next = clear ? '' : openTalkRoom.trim()
-    if (next && !/^https?:\/\//i.test(next)) {
-      toast({ level: 'error', message: t('Please enter a valid https:// room URL.') })
-      return
+    try {
+      const next = await api.setOpenTalkConfig({
+        guestUrl: clear ? '' : openTalkGuest.trim(),
+        hostUrl: clear ? '' : openTalkHost.trim(),
+      })
+      setOpenTalkGuest(next.guestUrl)
+      setOpenTalkHost(next.hostUrl)
+      setSavedGuest(next.guestUrl)
+      setSavedHost(next.hostUrl)
+      toast({ level: 'success', message: t('Saved') })
+    } catch (e) {
+      toast({ level: 'error', message: errorText(e) })
     }
-    await api.setKV('meetings.opentalkRoomUrl', next || null)
-    setOpenTalkRoom(next)
-    setSavedRoom(next)
-    toast({ level: 'success', message: t('Saved') })
   }
+  const dirtyRoom = openTalkGuest.trim() !== savedGuest || openTalkHost.trim() !== savedHost
   const remVal = st.calendarDefaultReminderMin == null ? 'none' : String(st.calendarDefaultReminderMin)
   return (
     <>
@@ -1566,7 +1574,7 @@ function CalendarsTab() {
       <div className="mb-6">
         <div className="mb-1 px-0.5 text-[13.5px] font-semibold text-fg">{t('Meeting links')}</div>
         <div className="mb-2.5 px-0.5 text-[12.5px] leading-relaxed text-muted">
-          {t('Save your personal mailbox.org / OpenTalk room URL to insert it into calendar events with one click without creating duplicate OpenTalk meetings.')}
+          {t('Save your personal mailbox.org / OpenTalk room URL to insert it into calendar events with one click. If your room uses a waiting room, also add your normal host link so you enter directly as host.')}
         </div>
         <div className="overflow-hidden rounded-2xl border border-line bg-surface transition-colors">
           <button
@@ -1583,10 +1591,10 @@ function CalendarsTab() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="text-[13.5px] font-semibold text-fg">mailbox.org (OpenTalk)</span>
-                {savedRoom ? (
+                {savedGuest ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-medium text-success">
                     <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                    {t('Configured')}
+                    {savedHost ? t('Guest + Host') : t('Configured')}
                   </span>
                 ) : (
                   <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] text-faint">
@@ -1595,7 +1603,7 @@ function CalendarsTab() {
                 )}
               </div>
               <div className="mt-0.5 truncate text-[12px] text-muted">
-                {savedRoom || t('Personal room URL for one-click calendar meetings')}
+                {savedGuest || t('Personal room URL for one-click calendar meetings')}
               </div>
             </div>
             <span className="text-muted">
@@ -1605,12 +1613,26 @@ function CalendarsTab() {
 
           {roomOpen && (
             <div className="border-t border-line bg-bg/40 px-4 py-4">
-              <Field label={t('Personal mailbox.org / OpenTalk room URL')}>
+              <Field
+                label={t('Guest link (shared in invitations)')}
+                hint={t('Inserted into calendar events and sent to invited attendees.')}
+              >
                 <input
                   className={inputCls}
-                  value={openTalkRoom}
+                  value={openTalkGuest}
                   placeholder="https://meet.mailbox.org/room/…"
-                  onChange={(e) => setOpenTalkRoom(e.target.value)}
+                  onChange={(e) => setOpenTalkGuest(e.target.value)}
+                />
+              </Field>
+              <Field
+                label={t('Host link (optional — for waiting rooms)')}
+                hint={t('Opened when you join your own room from Kito so you enter as host instead of waiting in the lobby.')}
+              >
+                <input
+                  className={inputCls}
+                  value={openTalkHost}
+                  placeholder="https://meet.mailbox.org/…"
+                  onChange={(e) => setOpenTalkHost(e.target.value)}
                 />
               </Field>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
@@ -1623,12 +1645,12 @@ function CalendarsTab() {
                   <ExternalLink size={12} />
                 </button>
                 <div className="flex items-center gap-2">
-                  {savedRoom && (
+                  {(savedGuest || savedHost) && (
                     <Button size="sm" variant="ghost" onClick={() => void saveRoom(true)}>
                       {t('Clear')}
                     </Button>
                   )}
-                  <Button size="sm" variant="primary" disabled={openTalkRoom.trim() === savedRoom} onClick={() => void saveRoom(false)}>
+                  <Button size="sm" variant="primary" disabled={!dirtyRoom} onClick={() => void saveRoom(false)}>
                     {t('Save')}
                   </Button>
                 </div>

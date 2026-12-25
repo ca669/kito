@@ -1,6 +1,7 @@
 import { ChevronRight, Video, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { t } from '../../../shared/i18n'
+import { type OpenTalkConfig, resolveOpenTalkJoinUrl } from '../../../shared/opentalk'
 import type { CoreEvent } from '../../../shared/types'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
@@ -38,12 +39,19 @@ export default function MeetingBanner() {
   const [now, setNow] = useState(() => Date.now())
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set())
   const [index, setIndex] = useState(0)
+  const [openTalk, setOpenTalk] = useState<OpenTalkConfig>({ guestUrl: '', hostUrl: '', prompted: false })
 
   const load = useCallback(async () => {
     const ts = Date.now()
     try {
-      const list = await api.listEvents(ts - 4 * 3600_000, ts + LEAD_MS + 60_000)
+      const [list, ot] = await Promise.all([
+        api.listEvents(ts - 4 * 3600_000, ts + LEAD_MS + 60_000),
+        api.getOpenTalkConfig().catch(() => null),
+      ])
       setEvents(list)
+      if (ot) {
+        setOpenTalk(ot)
+      }
       setNow(ts)
     } catch {
       // ignore background poll failures
@@ -144,17 +152,20 @@ export default function MeetingBanner() {
           <ChevronRight size={12} />
         </button>
       )}
-      {ev.conference_url && (
-        <Button
-          size="sm"
-          variant="primary"
-          className="h-7 shrink-0 px-2.5 text-[12px]"
-          onClick={() => void window.octo.openExternal(ev.conference_url!)}
-        >
-          <Video size={13} />
-          {t('Join meeting')}
-        </Button>
-      )}
+      {ev.conference_url && (() => {
+        const join = resolveOpenTalkJoinUrl(ev.conference_url, openTalk.guestUrl, openTalk.hostUrl)
+        return (
+          <Button
+            size="sm"
+            variant="primary"
+            className="h-7 shrink-0 px-2.5 text-[12px]"
+            onClick={() => void window.octo.openExternal(join.url)}
+          >
+            <Video size={13} />
+            {join.isHost ? t('Join as host') : t('Join meeting')}
+          </Button>
+        )
+      })()}
       <button
         type="button"
         onClick={() => setDismissed((prev) => new Set(prev).add(ev.key))}

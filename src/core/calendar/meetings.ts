@@ -4,9 +4,10 @@
 // from Settings → Calendars so Kito never creates duplicate events in OpenTalk.
 import crypto from 'node:crypto'
 import { t } from '../../shared/i18n'
+import { isValidHttpUrl, type OpenTalkConfig } from '../../shared/opentalk'
 import { get } from '../db'
 import { getAccessToken } from '../oauth'
-import { getKV } from '../settings'
+import { getKV, setKV } from '../settings'
 
 export type MeetingProvider = 'google-meet' | 'teams' | 'opentalk'
 
@@ -165,16 +166,47 @@ async function createTeamsMeeting(input: CreateMeetingInput): Promise<CreateMeet
   }
 }
 
+export function getOpenTalkConfig(): OpenTalkConfig {
+    const guestUrl = (getKV<string>('meetings.opentalkRoomUrl', '') || '').trim()
+    const hostUrl = (getKV<string>('meetings.opentalkHostUrl', '') || '').trim()
+    const prompted = Boolean(getKV<boolean>('meetings.opentalkHostPrompted', false))
+    return { guestUrl, hostUrl, prompted }
+}
+
+export function setOpenTalkConfig(patch: Partial<OpenTalkConfig>): OpenTalkConfig {
+    if (patch.guestUrl !== undefined) {
+        const next = patch.guestUrl.trim()
+        if (next && !isValidHttpUrl(next)) {
+            throw new Error(t('Please enter a valid https:// room URL.'))
+        }
+        setKV('meetings.opentalkRoomUrl', next || null)
+    }
+    if (patch.hostUrl !== undefined) {
+        const next = patch.hostUrl.trim()
+        if (next && !isValidHttpUrl(next)) {
+            throw new Error(t('Please enter a valid https:// host link URL.'))
+        }
+        setKV('meetings.opentalkHostUrl', next || null)
+        if (next) {
+            setKV('meetings.opentalkHostPrompted', true)
+        }
+    }
+    if (patch.prompted !== undefined) {
+        setKV('meetings.opentalkHostPrompted', Boolean(patch.prompted))
+    }
+    return getOpenTalkConfig()
+}
+
 async function createOpenTalkMeeting(): Promise<CreateMeetingResult> {
-  const roomUrl = (getKV<string>('meetings.opentalkRoomUrl', '') || '').trim()
-  if (roomUrl && /^https?:\/\//i.test(roomUrl)) {
-    return { provider: 'opentalk', url: roomUrl }
-  }
-  return {
-    provider: 'opentalk',
-    needsSetup: true,
-    note: t('Set your personal mailbox.org / OpenTalk room URL in Settings → Calendars first.'),
-  }
+    const { guestUrl } = getOpenTalkConfig()
+    if (guestUrl && isValidHttpUrl(guestUrl)) {
+        return { provider: 'opentalk', url: guestUrl }
+    }
+    return {
+        provider: 'opentalk',
+        needsSetup: true,
+        note: t('Set your personal mailbox.org / OpenTalk room URL in Settings → Calendars first.'),
+    }
 }
 
 export async function createMeetingLink(provider: MeetingProvider, input: CreateMeetingInput): Promise<CreateMeetingResult> {

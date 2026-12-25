@@ -210,6 +210,8 @@ before(async () => {
       `export * as contacts from ${imp('src/core/contacts-sync.ts')}`,
       `export * as db from ${imp('src/core/db.ts')}`,
       `export { bus } from ${imp('src/core/events.ts')}`,
+      `export * as opentalk from ${imp('src/shared/opentalk.ts')}`,
+      `export * as slotProposals from ${imp('src/shared/slot-proposals.ts')}`,
       `export { setLang } from ${imp('src/shared/i18n.ts')}`,
     ].join('\n'),
   )
@@ -546,4 +548,247 @@ test('parseInvite / rsvpInvite / applyInviteCancel on messages (part fetched thr
 
 test('contacts sync never throws without Google accounts', async () => {
   assert.equal(await M.contacts.syncAllContacts(), 0)
+})
+
+test('v0.6.1 cross-client iTIP/iMIP compatibility: REQUEST, REPLY, CANCEL, missing ORGANIZER, PUBLISH', async () => {
+  sent.length = 0
+  const ev = await M.cal.createEvent(
+    {
+      summary: 'Architecture Sync',
+      start: local(2026, 12, 10, 14, 0),
+      end: local(2026, 12, 10, 15, 0),
+      location: 'Room A',
+      attendees: ['guest@outlook.com', 'Apple User <apple@icloud.com>'],
+      conference_url: 'https://meet.mailbox.org/room/guest-room',
+    },
+    'test',
+  )
+  assert.match(ev.uid, /@kito\.mail$/, 'UID includes @domain per RFC 5545')
+  assert.equal(sent.length, 1)
+  const rawReq = sent[0].raw
+  // RFC 6047 MIME structure required by Apple Mail, Outlook, Gmail, Thunderbird, mailbox.org
+  assert.match(rawReq, /Content-Type:\s*multipart\/mixed/i)
+  assert.match(rawReq, /Content-Type:\s*multipart\/alternative/i)
+  assert.match(rawReq, /Content-Type:\s*text\/calendar;\s*charset=utf-8;\s*method=REQUEST/i)
+  assert.match(rawReq, /Content-Type:\s*application\/ics;\s*name=invite\.ics/i)
+  const reqParsed = await parseMail(rawReq)
+  assert.match(reqParsed.ics, /METHOD:REQUEST/)
+  assert.match(reqParsed.ics, /STATUS:CONFIRMED/)
+  assert.match(reqParsed.ics, /SEQUENCE:0/)
+  assert.match(reqParsed.ics, /ORGANIZER;CN=Piotr:mailto:piotr@example\.com/)
+  assert.match(reqParsed.ics, /ATTENDEE;.*ROLE=REQ-PARTICIPANT;.*PARTSTAT=NEEDS-ACTION;.*RSVP=TRUE:mailto:guest@outlook\.com/)
+  assert.doesNotMatch(reqParsed.ics, /SCHEDULE-AGENT/, 'outgoing iTIP must strip SCHEDULE-AGENT')
+  assert.doesNotMatch(reqParsed.ics, /BEGIN:VALARM/, 'outgoing iTIP must strip organizer VALARM')
+  assert.ok(reqParsed.ics.indexOf('BEGIN:VTIMEZONE') < reqParsed.ics.indexOf('BEGIN:VEVENT'), 'VTIMEZONE precedes VEVENT')
+
+  // Simulate external client (Outlook) sending a METHOD:REPLY back to organizer
+  const folderId = M.db.get("SELECT id FROM folders WHERE account_id = ? LIMIT 1", accountId).id
+  const replyFromOutlook = crlf(`BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Microsoft Corporation//Outlook 16.0 MIMEDIR//EN
+METHOD:REPLY
+BEGIN:VEVENT
+UID:${ev.uid}
+SEQUENCE:0
+DTSTAMP:20261201T100000Z
+DTSTART:20261210T130000Z
+DTEND:20261210T140000Z
+SUMMARY:Architecture Sync
+ORGANIZER;CN=Piotr:mailto:piotr@example.com
+ATTENDEE;PARTSTAT=ACCEPTED;CN=Outlook Guest:mailto:guest@outlook.com
+END:VEVENT
+END:VCALENDAR
+`)
+  const replyMsgId = M.db.insert('messages', {
+    account_id: accountId,
+    folder_id: folderId,
+    uid: 901,
+    subject: 'Accepted: Architecture Sync',
+    from_email: 'guest@outlook.com',
+    from_name: 'Outlook Guest',
+    calendar_part: '2',
+    created_at: Date.now(),
+  })
+  const fixtures = { [replyMsgId]: replyFromOutlook }
+  M.cal.inviteSource.load = async (_acc, messageId) => fixtures[messageId]
+  const replyInfo = await M.cal.parseInvite(replyMsgId)
+  assert.equal(replyInfo.method, 'REPLY')
+  assert.equal(replyInfo.reply_synced, true)
+  const updatedEv = M.cal.getEvent(ev.id)
+  const guestStatus = updatedEv.attendees.find((a) => a.email === 'guest@outlook.com')?.status
+  assert.equal(guestStatus, 'ACCEPTED')
+
+  // Incoming REQUEST without ORGANIZER or SEQUENCE falls back to From header and emits valid SEQUENCE:0 + ORGANIZER in REPLY
+  const noOrgInvite = crlf(`BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Booking System//EN
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:no-org-1@booking.example
+DTSTAMP:20261201T080000Z
+DTSTART:20261212T100000Z
+DTEND:20261212T110000Z
+SUMMARY:Dentist Appointment
+ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:piotr@example.com
+END:VEVENT
+END:VCALENDAR
+`)
+  const noOrgMsgId = M.db.insert('messages', {
+    account_id: accountId,
+    folder_id: folderId,
+    uid: 902,
+    subject: 'Dentist Appointment',
+    from_email: 'clinic@booking.example',
+    from_name: 'Clinic',
+    calendar_part: '2',
+    created_at: Date.now(),
+  })
+  fixtures[noOrgMsgId] = noOrgInvite
+  const parsedNoOrg = await M.cal.parseInvite(noOrgMsgId)
+  assert.equal(parsedNoOrg.organizer?.email, 'clinic@booking.example')
+  sent.length = 0
+  await M.cal.rsvpInvite(noOrgMsgId, 'ACCEPTED', { actor: 'test' })
+  assert.equal(sent.length, 1)
+  assert.deepEqual(sent[0].envelope, { from: 'piotr@example.com', to: ['clinic@booking.example'] })
+  const replyNoOrg = await parseMail(sent[0].raw)
+  assert.match(replyNoOrg.ics, /METHOD:REPLY/)
+  assert.match(replyNoOrg.ics, /SEQUENCE:0/)
+  assert.match(replyNoOrg.ics, /ORGANIZER;CN=Clinic:mailto:clinic@booking\.example/)
+  assert.match(replyNoOrg.ics, /ATTENDEE;.*PARTSTAT=ACCEPTED.*:mailto:piotr@example\.com/)
+  assert.doesNotMatch(replyNoOrg.ics, /RSVP=TRUE/)
+
+  // Incoming METHOD:PUBLISH can be saved to calendar via saveInviteToCalendar
+  const publishIcs = crlf(`BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Apple Inc.//macOS Calendar//EN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:publish-apple-1@icloud.com
+DTSTAMP:20261201T080000Z
+DTSTART:20261215T090000Z
+DTEND:20261215T100000Z
+SUMMARY:Apple Shared Event
+END:VEVENT
+END:VCALENDAR
+`)
+  const pubMsgId = M.db.insert('messages', {
+    account_id: accountId,
+    folder_id: folderId,
+    uid: 903,
+    subject: 'Apple Shared Event',
+    from_email: 'friend@icloud.com',
+    calendar_part: '2',
+    created_at: Date.now(),
+  })
+  fixtures[pubMsgId] = publishIcs
+  assert.equal(await M.cal.saveInviteToCalendar(pubMsgId, 'test'), true)
+  const pubAfter = await M.cal.parseInvite(pubMsgId)
+  assert.ok(pubAfter.existing_event_id, 'PUBLISH event saved into calendar')
+})
+
+test('v0.6.1 mailbox.org OpenTalk host link & post-update migration prompt logic', async () => {
+  const guest = 'https://meet.mailbox.org/room/guest-abc123'
+  const host = 'https://meet.mailbox.org/host/secret-xyz789'
+
+  // Fresh install: no guest link -> do not prompt
+  let cfg = M.cal.getOpenTalkConfig()
+  assert.equal(M.opentalk.shouldPromptOpenTalkHostLink(cfg.guestUrl, cfg.hostUrl, cfg.prompted), false)
+
+  // Existing user with only guest link saved -> must prompt after update
+  M.cal.setOpenTalkConfig({ guestUrl: guest, hostUrl: '', prompted: false })
+  cfg = M.cal.getOpenTalkConfig()
+  assert.equal(M.opentalk.shouldPromptOpenTalkHostLink(cfg.guestUrl, cfg.hostUrl, cfg.prompted), true)
+
+  // createMeetingLink still returns the guest link for invitations
+  const created = await M.cal.createMeetingLink('opentalk', { start: Date.now(), end: Date.now() + 3600_000 })
+  assert.equal(created.url, guest)
+
+  // Before host link is set, join resolves to guest link
+  assert.deepEqual(M.opentalk.resolveOpenTalkJoinUrl(guest, cfg.guestUrl, cfg.hostUrl), { url: guest, isHost: false })
+
+  // User saves host link in migration dialog -> prompt cleared & join resolves to host link (even with trailing slash / case diffs)
+  cfg = M.cal.setOpenTalkConfig({ hostUrl: host })
+  assert.equal(cfg.prompted, true)
+  assert.equal(M.opentalk.shouldPromptOpenTalkHostLink(cfg.guestUrl, cfg.hostUrl, cfg.prompted), false)
+  assert.deepEqual(
+    M.opentalk.resolveOpenTalkJoinUrl('https://MEET.MAILBOX.ORG/room/guest-abc123/', cfg.guestUrl, cfg.hostUrl),
+    { url: host, isHost: true },
+  )
+  // Unrelated meeting links (Google Meet or another OpenTalk room) stay untouched
+  assert.deepEqual(
+    M.opentalk.resolveOpenTalkJoinUrl('https://meet.google.com/abc-defg-hij', cfg.guestUrl, cfg.hostUrl),
+    { url: 'https://meet.google.com/abc-defg-hij', isHost: false },
+  )
+  assert.deepEqual(
+    M.opentalk.resolveOpenTalkJoinUrl('https://meet.mailbox.org/room/other-person', cfg.guestUrl, cfg.hostUrl),
+    { url: 'https://meet.mailbox.org/room/other-person', isHost: false },
+  )
+
+  // Invalid host URL is rejected
+  assert.throws(() => M.cal.setOpenTalkConfig({ hostUrl: 'not-a-url' }))
+})
+
+test('v0.6.1 Apple Calendar raw event import creates and updates events idempotently', async () => {
+  const cals = M.cal.listCalendars()
+  const writable = cals.find((c) => !c.readonly)
+  assert.ok(writable)
+  const res1 = await M.cal.importRawAppleEvents(
+    writable.id,
+    [
+      {
+        uid: 'apple-ev-1@icloud.com',
+        summary: 'Apple Team Sync',
+        description: 'Weekly planning',
+        location: 'Berlin',
+        url: 'https://meet.mailbox.org/room/team',
+        startMs: local(2026, 12, 20, 10, 0),
+        endMs: local(2026, 12, 20, 11, 0),
+        allDay: false,
+      },
+      {
+        uid: 'apple-ev-2@icloud.com',
+        summary: 'Apple Holiday',
+        startMs: local(2026, 12, 24, 0, 0),
+        endMs: local(2026, 12, 25, 0, 0),
+        allDay: true,
+      },
+    ],
+    'test',
+  )
+  assert.equal(res1.imported, 2)
+  assert.equal(res1.skipped, 0)
+
+  // Re-importing the same UID updates in place without duplicating
+  const res2 = await M.cal.importRawAppleEvents(
+    writable.id,
+    [
+      {
+        uid: 'apple-ev-1@icloud.com',
+        summary: 'Apple Team Sync (Updated)',
+        startMs: local(2026, 12, 20, 10, 30),
+        endMs: local(2026, 12, 20, 11, 30),
+        allDay: false,
+      },
+    ],
+    'test',
+  )
+  assert.equal(res2.imported, 1)
+  const rows = M.db.all("SELECT id, summary FROM events WHERE uid = 'apple-ev-1@icloud.com'")
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].summary, 'Apple Team Sync (Updated)')
+})
+
+test('v0.6.1 Composer free slot proposal formatter sorts chronologically and formats cleanly', () => {
+  const s1 = { start: utc(2026, 12, 29, 13, 0), end: utc(2026, 12, 29, 13, 30) }
+  const s2 = { start: utc(2026, 12, 28, 9, 0), end: utc(2026, 12, 28, 9, 30) }
+  const out = M.slotProposals.formatSlotProposals([s1, s2], {
+    locale: 'de-DE',
+    intro: 'Folgende Termine passen <mir>:',
+    timeZone: 'Europe/Berlin',
+  })
+  assert.match(out.html, /^<p>Folgende Termine passen &lt;mir&gt;:<\/p><ul><li>.*10:00–10:30<\/li><li>.*14:00–14:30<\/li><\/ul><p><\/p>$/)
+  assert.match(out.text, /10:00–10:30\n• .*14:00–14:30/)
+
+  const empty = M.slotProposals.formatSlotProposals([], { locale: 'en-US' })
+  assert.deepEqual(empty, { html: '', text: '' })
 })

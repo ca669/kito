@@ -5,6 +5,7 @@ import {
 } from 'electron'
 import os from 'node:os'
 import { getLang, initLang, t, tp, type Lang, type LangSetting } from '../shared/i18n'
+import { type OpenTalkConfig, resolveOpenTalkJoinUrl } from '../shared/opentalk'
 import type { CoreEvent } from '../shared/types'
 import { fetchLatestRelease } from '../shared/updates'
 import { APP_VERSION } from '../shared/version'
@@ -564,6 +565,7 @@ interface TrayEvent {
 }
 
 let nextTrayEvent: TrayEvent | null = null
+let trayOpenTalkCfg: OpenTalkConfig = { guestUrl: '', hostUrl: '', prompted: false }
 
 function createTray(): void {
   tray = new Tray(trayIcon(false))
@@ -580,7 +582,13 @@ async function refreshTrayMeeting(): Promise<void> {
   if (!tray) return
   try {
     const nowMs = Date.now()
-    const list = (await backend.call('listEvents', [nowMs - 5 * 60_000, nowMs + 24 * 3600_000])) as TrayEvent[]
+    const [list, ot] = await Promise.all([
+      backend.call('listEvents', [nowMs - 5 * 60_000, nowMs + 24 * 3600_000]) as Promise<TrayEvent[]>,
+      backend.call('getOpenTalkConfig', []).catch(() => null) as Promise<OpenTalkConfig | null>,
+    ])
+    if (ot) {
+      trayOpenTalkCfg = ot
+    }
     const upcoming = (list || [])
       .filter((e) => !e.all_day && e.status !== 'CANCELLED' && e.my_status !== 'DECLINED' && e.end > nowMs)
       .sort((a, b) => a.start - b.start)
@@ -643,10 +651,10 @@ function buildTrayMenu(): void {
       },
     })
     if (ev.conference_url && /^https?:\/\//i.test(ev.conference_url)) {
-      const url = ev.conference_url
+      const resolved = resolveOpenTalkJoinUrl(ev.conference_url, trayOpenTalkCfg.guestUrl, trayOpenTalkCfg.hostUrl)
       items.push({
-        label: t('Join meeting'),
-        click: () => void shell.openExternal(url),
+        label: resolved.isHost ? t('Join as host') : t('Join meeting'),
+        click: () => void shell.openExternal(resolved.url),
       })
     }
     items.push({ type: 'separator' })

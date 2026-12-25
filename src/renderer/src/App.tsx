@@ -3,6 +3,7 @@ import { Component, type ErrorInfo, lazy, type ReactNode, Suspense, useEffect, u
 import CommandPalette from './components/CommandPalette'
 import Composer from './components/Composer'
 import MeetingBanner from './components/MeetingBanner'
+import OpenTalkHostModal from './components/OpenTalkHostModal'
 import UpdateBanner from './components/UpdateBanner'
 import { MovePicker, SnoozePicker } from './components/Pickers'
 import Sidebar from './components/Sidebar'
@@ -346,6 +347,7 @@ function MainApp() {
       <SnoozePicker />
       <MovePicker />
       <TaskModal />
+      <OpenTalkHostModal />
       <ShortcutsModal open={shortcutsOpen} onClose={() => useStore.setState({ shortcutsOpen: false })} />
       <CommandPalette />
       <Toasts />

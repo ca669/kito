@@ -3,7 +3,7 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import DOMPurify from 'dompurify'
 import {
-  AlarmClock, Bold, ChevronsUpDown, Clock, FileText, Italic, Link2, List, ListOrdered, Lock, LockOpen, Maximize2, Minimize2, Paperclip, Quote, RemoveFormatting,
+  AlarmClock, Bold, CalendarClock, ChevronsUpDown, Clock, FileText, Italic, Link2, List, ListOrdered, Lock, LockOpen, Maximize2, Minimize2, Paperclip, Quote, RemoveFormatting,
   Send, Signature, Sparkles, Strikethrough, Trash2, Underline as UnderlineIcon, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -15,6 +15,7 @@ import { displayName, fileSize, mdToHtml, stripSignatureHtml } from '../lib/form
 import { isNarrow } from '../lib/narrow'
 import { type ComposerRequest, useStore } from '../lib/store'
 import { askText, Button, cx, IconButton, Menu, type MenuItem, Modal, Spinner } from './ui'
+import FreeSlotsModal from './FreeSlotsModal'
 import { t } from '../../../shared/i18n'
 
 function addrLabel(a: Address) {
@@ -212,6 +213,7 @@ export default function Composer({ request, standalone = false }: { request: Com
   const [expanded, setExpanded] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [attachGuard, setAttachGuard] = useState<{ matched: string; sendAt?: number } | null>(null)
+  const [slotsOpen, setSlotsOpen] = useState(false)
   const dirty = useRef(false)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const draftRef = useRef<DraftView | null>(null)
@@ -550,6 +552,9 @@ export default function Composer({ request, standalone = false }: { request: Com
         <IconButton size="sm" title={t('Attach files')} onClick={async () => setAttachments([...attachments, ...(await window.octo.pickFiles())])}>
           <Paperclip size={15} />
         </IconButton>
+        <IconButton size="sm" title={t('Insert free time slots')} onClick={() => setSlotsOpen(true)}>
+          <CalendarClock size={15} />
+        </IconButton>
         <IconButton
           size="sm"
           title={t('Templates')}
@@ -761,6 +766,13 @@ export default function Composer({ request, standalone = false }: { request: Com
         items={templates.length ? templates.map((tpl) => ({ label: tpl.name, hint: tpl.subject || '', onClick: () => void insertTemplate(tpl) })) : [{ label: t('No templates — add them in Settings'), disabled: true }]}
         anchor={menus?.which === 'tpl' ? menus : null}
         onClose={() => setMenus(null)}
+      />
+      <FreeSlotsModal
+        open={slotsOpen}
+        onClose={() => setSlotsOpen(false)}
+        onInsert={(html) => {
+          editor?.chain().focus().insertContent(html).run()
+        }}
       />
       <Modal open={!!attachGuard} onClose={() => setAttachGuard(null)} title={t('Forgotten attachment?')} width={440}>
         <div className="p-5">

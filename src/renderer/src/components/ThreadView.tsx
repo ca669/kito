@@ -6,6 +6,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PgpInspectResult } from '../../../core/pgp'
 import { classifyAttachmentPreview } from '../../../shared/attachment-guard'
+import { type OpenTalkConfig, resolveOpenTalkJoinUrl } from '../../../shared/opentalk'
 import { matchesAutoAnalyzeSender, parseSummaryTodos } from '../../../shared/summary-todos'
 import type { AttachmentInfo, MessageView, ThreadSummary, ThreadView as TV } from '../../../shared/types'
 import { formatWhen } from '../../../shared/when'
@@ -76,18 +77,36 @@ function InviteCard({ messageId }: { messageId: number }) {
   const [info, setInfo] = useState<Invite | null>(null)
   const [busy, setBusy] = useState(false)
   const [applied, setApplied] = useState(false)
+  const [openTalk, setOpenTalk] = useState<OpenTalkConfig>({ guestUrl: '', hostUrl: '', prompted: false })
   const toast = useStore((s) => s.toast)
+  const accounts = useStore((s) => s.accounts)
   useEffect(() => {
     setApplied(false)
     void api.parseInvite(messageId).then(setInfo).catch(() => setInfo(null))
+    void api.getOpenTalkConfig().then(setOpenTalk).catch(() => undefined)
   }, [messageId])
   if (!info) return null
   const i = info as unknown as Record<string, any>
+  const myEmails = new Set(accounts.map((a) => a.email.toLowerCase()))
+  const orgEmail = typeof i.organizer === 'string' ? i.organizer.toLowerCase() : i.organizer?.email?.toLowerCase() || ''
+  const isOrganizer = Boolean(orgEmail && myEmails.has(orgEmail))
   const rsvp = async (r: 'ACCEPTED' | 'TENTATIVE' | 'DECLINED') => {
     setBusy(true)
     try {
       await api.rsvpInvite(messageId, r)
       toast({ level: 'success', message: t('Response sent to the organizer') })
+      setInfo(await api.parseInvite(messageId))
+    } catch (e) {
+      toast({ level: 'error', message: errorText(e) })
+    }
+    setBusy(false)
+  }
+  const savePublish = async () => {
+    setBusy(true)
+    try {
+      await api.saveInviteToCalendar(messageId)
+      setApplied(true)
+      toast({ level: 'success', message: t('Event added to calendar') })
       setInfo(await api.parseInvite(messageId))
     } catch (e) {
       toast({ level: 'error', message: errorText(e) })
@@ -124,6 +143,7 @@ function InviteCard({ messageId }: { messageId: number }) {
   const method = String(i.method || '').toUpperCase()
   const cancelled = method === 'CANCEL'
   const isReply = method === 'REPLY'
+  const isPublish = method === 'PUBLISH'
   const replies: { email: string; name?: string; status: string }[] = Array.isArray(i.replies) ? i.replies : []
   const primaryReplyStatus = replies[0]?.status?.toUpperCase() || ''
   const mine = String(i.existing_status || i.my_status || i.partstat || '').toUpperCase()
@@ -180,7 +200,14 @@ function InviteCard({ messageId }: { messageId: number }) {
           {i.start && <div className="mt-0.5 text-[12.5px] text-muted">{fullDate(Number(i.start))}{i.end ? ` – ${new Date(Number(i.end)).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}` : ''}</div>}
           {i.location && <div className="text-[12.5px] text-muted">{i.location}</div>}
           {!isReply && i.organizer && <div className="text-[12px] text-faint">{t('Organizer: {name}', { name: typeof i.organizer === 'string' ? i.organizer : i.organizer.name || i.organizer.email })}</div>}
-          {i.conference_url && <button className="mt-1 text-[12.5px] text-accent underline" onClick={() => void window.octo.openExternal(i.conference_url)}>{t('Join meeting')}</button>}
+          {i.conference_url && (() => {
+            const join = resolveOpenTalkJoinUrl(i.conference_url, openTalk.guestUrl, openTalk.hostUrl)
+            return (
+              <button className="mt-1 text-[12.5px] text-accent underline" onClick={() => void window.octo.openExternal(join.url)}>
+                {join.isHost ? t('Join as host') : t('Join meeting')}
+              </button>
+            )
+          })()}
         </div>
       </div>
       {isReply && i.existing_event_id && (
@@ -206,7 +233,23 @@ function InviteCard({ messageId }: { messageId: number }) {
           </Button>
         </div>
       )}
-      {!cancelled && !isReply && (
+      {isPublish && (
+        <div className="mt-3 flex items-center gap-2 text-[12px]">
+          {i.existing_event_id || applied ? (
+            <span className="inline-flex items-center gap-1 text-success">
+              <Check size={13} />
+              {i.existing_calendar_name
+                ? t('Saved in {calendar}', { calendar: i.existing_calendar_name })
+                : t('Saved in calendar')}
+            </span>
+          ) : (
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void savePublish()}>
+              {busy && <Spinner className="h-3.5 w-3.5" />} {t('Add to calendar')}
+            </Button>
+          )}
+        </div>
+      )}
+      {!cancelled && !isReply && !isPublish && !isOrganizer && (
         <div className="mt-3 flex items-center gap-2">
           {busy && <Spinner />}
           <Button size="sm" variant={mine === 'ACCEPTED' ? 'primary' : 'soft'} disabled={busy} onClick={() => void rsvp('ACCEPTED')}>{t('Yes')}</Button>

@@ -6,7 +6,7 @@
 
 ### A fast, local-first desktop mail client with Smart Inbox, OpenPGP, task integrations, AI, calendar, and your own home server.
 
-[![Version](https://img.shields.io/badge/version-0.6.0-2563eb?style=flat-square)](package.json)
+[![Version](https://img.shields.io/badge/version-0.6.1-2563eb?style=flat-square)](package.json)
 [![MIT license](https://img.shields.io/badge/license-MIT-52525b?style=flat-square)](LICENSE)
 [![macOS · Windows · Linux](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-18181b?style=flat-square)](#install)
 [![Languages](https://img.shields.io/badge/languages-English%20%C2%B7%20Deutsch%20%C2%B7%20Polski-27272a?style=flat-square)](#features)
@@ -72,8 +72,9 @@ Kito speaks **English, German, and Polish** (follows your OS language automatica
 <img src="docs/screenshots/calendar.png" alt="Kito calendar week view" width="960" />
 </div>
 
-- **CalDAV, Google Calendar, ICS & local calendars**: connect iCloud, Fastmail, Nextcloud, mailbox.org, Google Calendar, read-only ICS feeds, or keep calendars purely local.
-- Day, Week, Month, and Agenda views, RSVP to email invitations (*Yes / Maybe / No*), and a **Find a free slot** helper.
+- **CalDAV, Google Calendar, Apple Calendar, ICS & local calendars**: connect iCloud, Fastmail, Nextcloud, mailbox.org, Google Calendar, read-only ICS feeds, import directly from macOS **Apple Calendar.app** with one click, or keep calendars purely local.
+- Day, Week, Month, and Agenda views, RFC 5545/6047 cross-client invitations & RSVPs (*Yes / Maybe / No*), **Find a free slot**, and **Insert free time slots** directly inside the email composer.
+- **One-click meeting links (Google Meet, Microsoft Teams, mailbox.org OpenTalk)**: supports separate **guest & host links** for mailbox.org OpenTalk waiting rooms so invited attendees receive the guest link while you join directly as host.
 - **Configurable event reminders & system notifications**: choose your default reminder lead time (*Off*, *At time of event*, *5 / 10 / 15 / 30 min*, *1 hour*) globally in *Settings → Calendars* or per event.
 - **Menu bar next-meeting & 1-click Join**: the system tray / macOS menu bar shows your next upcoming event, displays a subtle countdown shortly before start, and lets you open video meeting links with one click.
 

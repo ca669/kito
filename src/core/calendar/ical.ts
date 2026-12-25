@@ -924,44 +924,76 @@ export function buildItipIcs(
 }
 
 /** iTIP REPLY to an invitation, carrying only the replying attendee. */
-export function buildReplyIcs(inviteIcs: string, me: Address, partstat: string, comment?: string | null): string {
-  const src = parseIcs(inviteIcs)
-  const first = src.getAllSubcomponents('vevent')[0]
-  if (!first) throw new Error(t('The invitation contains no event'))
-  const uid = uidOf(first)
-  const out = newVcalendar()
-  out.addPropertyWithValue('method', 'REPLY')
-  const usedTz = new Set<string>()
-  const copy = (from: IcalComponent, to: IcalComponent, name: string) => {
-    for (const p of from.getAllProperties(name)) {
-      const tz = param(p, 'tzid')
-      if (tz) usedTz.add(tz)
-      to.addProperty(ICAL.Property.fromString(p.toICALString()))
+export function buildReplyIcs(
+    inviteIcs: string,
+    me: Address,
+    partstat: string,
+    comment?: string | null,
+    fallbackOrganizer?: Address | null,
+): string {
+    const src = parseIcs(inviteIcs)
+    const first = src.getAllSubcomponents('vevent')[0]
+    if (!first) {
+        throw new Error(t('The invitation contains no event'))
     }
-  }
-  const myEmail = me.email.toLowerCase()
-  for (const v of vevents(src, uid)) {
-    const r = new ICAL.Component('vevent')
-    for (const n of ['uid', 'sequence', 'recurrence-id', 'dtstart', 'dtend', 'duration', 'summary', 'location', 'organizer']) copy(v, r, n)
-    r.updatePropertyWithValue('dtstamp', nowUtc())
-    const existing = v.getAllProperties('attendee').find((p) => calAddress(propValue(p)) === myEmail)
-    const att = existing ? ICAL.Property.fromString(existing.toICALString()) : new ICAL.Property('attendee')
-    if (!existing) {
-      if (me.name) att.setParameter('cn', cleanParam(me.name))
-      att.setValue(`mailto:${myEmail}`)
+    const uid = uidOf(first)
+    const out = newVcalendar()
+    out.addPropertyWithValue('method', 'REPLY')
+    const usedTz = new Set<string>()
+    const copy = (from: IcalComponent, to: IcalComponent, name: string) => {
+        for (const p of from.getAllProperties(name)) {
+            const tz = param(p, 'tzid')
+            if (tz) {
+                usedTz.add(tz)
+            }
+            to.addProperty(ICAL.Property.fromString(p.toICALString()))
+        }
     }
-    att.setParameter('partstat', partstat)
-    att.removeParameter('rsvp')
-    att.removeParameter('schedule-agent')
-    att.removeParameter('schedule-status')
-    r.addProperty(att)
-    if (comment) r.addPropertyWithValue('comment', comment)
-    out.addSubcomponent(r)
-  }
-  for (const z of src.getAllSubcomponents('vtimezone')) {
-    if (usedTz.has(textProp(z, 'tzid') || '')) out.addSubcomponent(new ICAL.Component(ICAL.parse(z.toString()) as unknown[]))
-  }
-  return serialize(out)
+    const myEmail = me.email.toLowerCase()
+    for (const v of vevents(src, uid)) {
+        const r = new ICAL.Component('vevent')
+        for (const n of ['uid', 'sequence', 'recurrence-id', 'dtstart', 'dtend', 'duration', 'summary', 'location', 'organizer']) {
+            copy(v, r, n)
+        }
+        if (!r.hasProperty('sequence')) {
+            r.addPropertyWithValue('sequence', 0)
+        }
+        if (!r.hasProperty('organizer') && fallbackOrganizer?.email) {
+            const op = new ICAL.Property('organizer')
+            if (fallbackOrganizer.name) {
+                op.setParameter('cn', cleanParam(fallbackOrganizer.name))
+            }
+            op.setValue(`mailto:${fallbackOrganizer.email.toLowerCase()}`)
+            r.addProperty(op)
+        }
+        r.updatePropertyWithValue('dtstamp', nowUtc())
+        const existing = v.getAllProperties('attendee').find((p) => calAddress(propValue(p)) === myEmail)
+        const att = existing ? ICAL.Property.fromString(existing.toICALString()) : new ICAL.Property('attendee')
+        if (!existing) {
+            if (me.name) {
+                att.setParameter('cn', cleanParam(me.name))
+            }
+            att.setParameter('cutype', 'INDIVIDUAL')
+            att.setParameter('role', 'REQ-PARTICIPANT')
+            att.setValue(`mailto:${myEmail}`)
+        }
+        att.setParameter('partstat', partstat)
+        att.removeParameter('rsvp')
+        att.removeParameter('schedule-agent')
+        att.removeParameter('schedule-status')
+        att.removeParameter('schedule-force-send')
+        r.addProperty(att)
+        if (comment) {
+            r.addPropertyWithValue('comment', comment)
+        }
+        out.addSubcomponent(r)
+    }
+    for (const z of src.getAllSubcomponents('vtimezone')) {
+        if (usedTz.has(textProp(z, 'tzid') || '')) {
+            out.addSubcomponent(new ICAL.Component(ICAL.parse(z.toString()) as unknown[]))
+        }
+    }
+    return serialize(out)
 }
 
 /** Turn a received invitation into a calendar resource with the user's PARTSTAT. */

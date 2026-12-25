@@ -31,8 +31,12 @@ const DAY = 86400_000
 const DEFAULT_ALARM_MIN = 10
 
 export function userTimeZone(): string {
-  const tz = getSettings().timeZone
-  return tz && isValidTz(tz) ? tz : 'Europe/Warsaw'
+    const tz = getSettings().timeZone
+    if (tz && isValidTz(tz)) {
+        return tz
+    }
+    const local = Intl.DateTimeFormat().resolvedOptions().timeZone
+    return local && isValidTz(local) ? local : 'UTC'
 }
 
 function parseAttendees(list: (string | Address)[] | undefined | null): Attendee[] {
@@ -140,8 +144,8 @@ export async function createEvent(input: EventInput, actor = 'ui'): Promise<Cale
     if (!acc) throw new Error(t('To invite guests, add a mail account first.'))
     organizer = { email: acc.email.toLowerCase(), name: acc.name || undefined }
   }
-  const uid = crypto.randomUUID()
-  const summary = input.summary?.trim() || 'Nowe wydarzenie'
+  const uid = `${crypto.randomUUID()}@kito.mail`
+  const summary = input.summary?.trim() || t('New event')
   const ics = buildEventIcs({
     uid,
     summary,
@@ -190,7 +194,7 @@ export async function updateEvent(
   }
   if (patch.start !== undefined && patch.end !== undefined && patch.end < patch.start) throw new Error(t('The event cannot end before it starts.'))
   const p: EventPatch = {
-    summary: patch.summary === undefined ? undefined : patch.summary.trim() || 'Nowe wydarzenie',
+    summary: patch.summary === undefined ? undefined : patch.summary.trim() || t('New event'),
     description: patch.description,
     location: patch.location,
     start: patch.start,

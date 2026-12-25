@@ -7,7 +7,7 @@ import { bus, log } from '../events'
 import { record } from '../history'
 import { decodeBuffer } from '../mime'
 import { sync } from '../sync'
-import { type Attendee, buildReplyIcs, type InviteData, inviteToResource, mergeInvite, parseIcs, parseInviteIcs } from './ical'
+import { type Attendee, buildReplyIcs, type InviteData, inviteToResource, mergeInvite, parseIcs, parseInviteIcs, serialize } from './ical'
 import { replySubject, replyText, sendItip, senderFor } from './itip'
 import { assertResponse, deleteEvent, type RsvpResponse, writeResource } from './mutations'
 import { type CalRow, type EventRow, getCalendarRow, getSource, isWritable, notifyChanged, parsedFor, resolveWritableCalendar, upsertEventRow } from './store'
@@ -40,25 +40,42 @@ export const inviteSource = {
 
 const icsCache = new Map<number, string>()
 
-async function loadInvite(messageId: number): Promise<{ m: { id: number; account_id: number; calendar_part: string | null }; ics: string } | null> {
-  const m = get<{ id: number; account_id: number; calendar_part: string | null }>('SELECT id, account_id, calendar_part FROM messages WHERE id = ?', messageId)
-  if (!m) throw new Error(t('Message does not exist.'))
-  let part = m.calendar_part
-  if (!part) {
-    const att = get<{ part: string }>(
-      "SELECT part FROM attachments WHERE message_id = ? AND (LOWER(mime) IN ('text/calendar', 'application/ics') OR LOWER(filename) LIKE '%.ics') ORDER BY id ASC LIMIT 1",
-      messageId,
+interface LoadedMessage {
+    id: number
+    account_id: number
+    calendar_part: string | null
+    from_email: string | null
+    from_name: string | null
+}
+
+async function loadInvite(messageId: number): Promise<{ m: LoadedMessage; ics: string } | null> {
+    const m = get<LoadedMessage>(
+        'SELECT id, account_id, calendar_part, from_email, from_name FROM messages WHERE id = ?',
+        messageId,
     )
-    part = att?.part ?? null
-  }
-  if (!part) return null
-  let ics = icsCache.get(messageId)
-  if (!ics) {
-    ics = await inviteSource.load(m.account_id, messageId, part)
-    icsCache.set(messageId, ics)
-    if (icsCache.size > 100) icsCache.delete(icsCache.keys().next().value as number)
-  }
-  return { m: { ...m, calendar_part: part }, ics }
+    if (!m) {
+        throw new Error(t('Message does not exist.'))
+    }
+    let part = m.calendar_part
+    if (!part) {
+        const att = get<{ part: string }>(
+            "SELECT part FROM attachments WHERE message_id = ? AND (LOWER(mime) IN ('text/calendar', 'application/ics') OR LOWER(filename) LIKE '%.ics') ORDER BY id ASC LIMIT 1",
+            messageId,
+        )
+        part = att?.part ?? null
+    }
+    if (!part) {
+        return null
+    }
+    let ics = icsCache.get(messageId)
+    if (!ics) {
+        ics = await inviteSource.load(m.account_id, messageId, part)
+        icsCache.set(messageId, ics)
+        if (icsCache.size > 100) {
+            icsCache.delete(icsCache.keys().next().value as number)
+        }
+    }
+    return { m: { ...m, calendar_part: part }, ics }
 }
 
 function existingByUid(uid: string): (EventRow & { cal_name: string }) | undefined {
@@ -70,40 +87,52 @@ function existingByUid(uid: string): (EventRow & { cal_name: string }) | undefin
 }
 
 /** Invitation details from ICS text (+ whether it is already in a calendar). No network. */
-export function inviteInfoFromIcs(ics: string, ctx: { messageId: number; accountId: number; myEmails?: Set<string> }): InviteInfo | null {
-  const me = ctx.myEmails ?? myAddresses()
-  const data = parseInviteIcs(ics, me)
-  if (!data) return null
-  const ex = existingByUid(data.uid)
-  const exParsed = ex ? parsedFor(ex) : null
-  const exSeq = exParsed ? (exParsed.master ?? exParsed.exceptions[0]?.data)?.sequence ?? 0 : 0
-  return {
-    ...data,
-    message_id: ctx.messageId,
-    account_id: ctx.accountId,
-    existing_event_id: ex?.id ?? null,
-    existing_calendar_id: ex?.calendar_id ?? null,
-    existing_calendar_name: ex?.cal_name ?? null,
-    existing_status: ex?.my_status ?? null,
-    outdated: !!ex && exSeq > data.sequence,
-    replies: data.method === 'REPLY' ? data.attendees.filter((a) => !me.has(a.email)) : [],
-    ics,
-  }
+export function inviteInfoFromIcs(
+    ics: string,
+    ctx: { messageId: number; accountId: number; myEmails?: Set<string>; fallbackFrom?: Address | null },
+): InviteInfo | null {
+    const me = ctx.myEmails ?? myAddresses()
+    const data = parseInviteIcs(ics, me)
+    if (!data) {
+        return null
+    }
+    const organizer = data.organizer ?? (data.method === 'REQUEST' && ctx.fallbackFrom?.email ? ctx.fallbackFrom : null)
+    const ex = existingByUid(data.uid)
+    const exParsed = ex ? parsedFor(ex) : null
+    const exSeq = exParsed ? (exParsed.master ?? exParsed.exceptions[0]?.data)?.sequence ?? 0 : 0
+    return {
+        ...data,
+        organizer,
+        message_id: ctx.messageId,
+        account_id: ctx.accountId,
+        existing_event_id: ex?.id ?? null,
+        existing_calendar_id: ex?.calendar_id ?? null,
+        existing_calendar_name: ex?.cal_name ?? null,
+        existing_status: ex?.my_status ?? null,
+        outdated: !!ex && exSeq > data.sequence,
+        replies: data.method === 'REPLY' ? data.attendees.filter((a) => !me.has(a.email)) : [],
+        ics,
+    }
 }
 
 /** Parse the text/calendar part of a message; null when the message has no invitation. */
 export async function parseInvite(messageId: number): Promise<InviteInfo | null> {
-  const loaded = await loadInvite(messageId)
-  if (!loaded) return null
-  const info = inviteInfoFromIcs(loaded.ics, { messageId, accountId: loaded.m.account_id })
-  if (info && info.method === 'REPLY' && info.existing_event_id && info.replies.length > 0) {
-    try {
-      info.reply_synced = await syncReplyIntoEvent(info, 'auto')
-    } catch (e) {
-      log('calendar', 'auto-applying invite reply failed:', (e as Error).message)
+    const loaded = await loadInvite(messageId)
+    if (!loaded) {
+        return null
     }
-  }
-  return info
+    const fallbackFrom: Address | null = loaded.m.from_email
+        ? { email: loaded.m.from_email.toLowerCase(), name: loaded.m.from_name || undefined }
+        : null
+    const info = inviteInfoFromIcs(loaded.ics, { messageId, accountId: loaded.m.account_id, fallbackFrom })
+    if (info && info.method === 'REPLY' && info.existing_event_id && info.replies.length > 0) {
+        try {
+            info.reply_synced = await syncReplyIntoEvent(info, 'auto')
+        } catch (e) {
+            log('calendar', 'auto-applying invite reply failed:', (e as Error).message)
+        }
+    }
+    return info
 }
 
 /** The address the invite was sent to, among the receiving account's identities. */
@@ -134,7 +163,10 @@ export async function rsvpInvite(messageId: number, response: RsvpResponse, opts
   if (info.method !== 'REQUEST') {
     throw new Error(info.method === 'CANCEL' ? t('This event has been cancelled — you cannot respond to it.') : t('You cannot respond to this message (it is not an invitation).'))
   }
-  if (!info.organizer) throw new Error(t('The invitation has no organizer — there is no one to send the response to.'))
+  const organizer = info.organizer ?? (m.from_email ? { email: m.from_email.toLowerCase(), name: m.from_name || undefined } : null)
+  if (!organizer) {
+    throw new Error(t('The invitation has no organizer — there is no one to send the response to.'))
+  }
   const me = myInviteAddress(info, m.account_id, meSet)
   const sender = senderFor(me.email, getAccount(m.account_id))!
   if (sender.account.id !== m.account_id) {
@@ -147,13 +179,13 @@ export async function rsvpInvite(messageId: number, response: RsvpResponse, opts
   await sendItip({
     account: sender.account,
     from: sender.from,
-    to: [info.organizer],
+    to: [organizer],
     method: 'REPLY',
     subject: replySubject(info.summary, response),
     text: replyText(info, me, response, opts.comment),
-    ics: buildReplyIcs(ics, me, response, opts.comment),
+    ics: buildReplyIcs(ics, me, response, opts.comment, organizer),
   })
-  record(actor, 'calendar.rsvp', messageId, { uid: info.uid, response, summary: info.summary, organizer: info.organizer.email })
+  record(actor, 'calendar.rsvp', messageId, { uid: info.uid, response, summary: info.summary, organizer: organizer.email })
 
   try {
     await putInviteInCalendar(ics, info, me, response, m.account_id, new Set([...meSet, me.email]))
@@ -223,7 +255,7 @@ async function syncReplyIntoEvent(info: InviteInfo, actor: string): Promise<bool
   }
   if (!matched) return false
   if (changed) {
-    const nextIcs = vcal.toString()
+    const nextIcs = serialize(vcal)
     try {
       await writeResource(cal, src, info.uid, nextIcs, ex)
     } catch (e) {
@@ -236,6 +268,32 @@ async function syncReplyIntoEvent(info: InviteInfo, actor: string): Promise<bool
     notifyChanged()
   }
   return true
+}
+
+/** METHOD:PUBLISH (or one-way .ics) received: save the event directly to the user's default writable calendar. */
+export async function saveInviteToCalendar(messageId: number, actor = 'ui'): Promise<boolean> {
+    const loaded = await loadInvite(messageId)
+    if (!loaded) {
+        return false
+    }
+    const meSet = myAddresses()
+    const info = parseInviteIcs(loaded.ics, meSet)
+    if (!info) {
+        throw new Error(t('Could not read the invitation.'))
+    }
+    const me = myInviteAddress(info, loaded.m.account_id, meSet)
+    const ex = existingByUid(info.uid)
+    if (ex) {
+        return true
+    }
+    const target = resolveWritableCalendar(null, loaded.m.account_id)
+    if (!target) {
+        throw new Error(t('No calendar the event can be saved in — add a calendar in Settings.'))
+    }
+    await writeResource(target.cal, target.src, info.uid, inviteToResource(loaded.ics, meSet, 'ACCEPTED', me), null)
+    record(actor, 'calendar.invite-save', messageId, { uid: info.uid, summary: info.summary })
+    notifyChanged()
+    return true
 }
 
 /** METHOD:REPLY received: update the responding attendee's PARTSTAT in the organizer's stored event. */

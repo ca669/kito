@@ -51,19 +51,19 @@ export const itipTransport = {
 }
 
 export async function buildItipMime(m: ItipMail): Promise<{ raw: Buffer; envelope: { from: string; to: string[] } }> {
-  const domain = m.from.email.split('@')[1] || 'octopus.local'
-  const composer = new MailComposer({
-    from: { name: m.from.name || '', address: m.from.email },
-    to: m.to.map((a) => ({ name: a.name || '', address: a.email })),
-    subject: m.subject,
-    text: m.text,
-    icalEvent: { method: m.method, content: m.ics, filename: 'invite.ics' },
-    messageId: `<octo.cal.${Date.now().toString(36)}.${crypto.randomBytes(6).toString('hex')}@${domain}>`,
-    headers: { 'X-Mailer': 'Kito' },
-    date: new Date(),
-  })
-  const raw = await new Promise<Buffer>((resolve, reject) => composer.compile().build((err, msg) => (err ? reject(err) : resolve(msg))))
-  return { raw, envelope: { from: m.from.email, to: m.to.map((a) => a.email) } }
+    const domain = m.from.email.split('@')[1] || 'kito.local'
+    const composer = new MailComposer({
+        from: { name: m.from.name || '', address: m.from.email },
+        to: m.to.map((a) => ({ name: a.name || '', address: a.email })),
+        subject: m.subject,
+        text: m.text,
+        icalEvent: { method: m.method, content: m.ics, filename: 'invite.ics' },
+        messageId: `<kito.cal.${Date.now().toString(36)}.${crypto.randomBytes(6).toString('hex')}@${domain}>`,
+        headers: { 'X-Mailer': 'Kito' },
+        date: new Date(),
+    })
+    const raw = await new Promise<Buffer>((resolve, reject) => composer.compile().build((err, msg) => (err ? reject(err) : resolve(msg))))
+    return { raw, envelope: { from: m.from.email, to: m.to.map((a) => a.email) } }
 }
 
 /** Send one iTIP message (recipients equal to the sender are dropped). */

@@ -1,10 +1,12 @@
 import {
-  CalendarDays, CalendarSearch, Check, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleQuestionMark, CircleX, Clock, Cloud, Ellipsis, ExternalLink, Globe,
+  CalendarDays, CalendarSearch, Check, ChevronLeft, ChevronRight, Circle, CircleCheck, CircleQuestionMark, CircleX, Clock, Cloud, Copy, Ellipsis, ExternalLink, Globe,
   HardDrive, Lock, Mail, MapPin, PanelLeft, Pencil, Plus, RefreshCw, Repeat, Rss, Sparkles, TextAlignStart, Trash2, TriangleAlert, Users, Video, X,
 } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { AppleCalendarInfo } from '../../../core/calendar/apple'
 import type { MeetingProvider } from '../../../core/calendar/meetings'
 import { dateLocale, getLang, t } from '../../../shared/i18n'
+import { type OpenTalkConfig, resolveOpenTalkJoinUrl } from '../../../shared/opentalk'
 import type { CalendarInfo, Contact, CoreEvent, EventInput } from '../../../shared/types'
 import { formatWhen, parseWhen, SOMEDAY } from '../../../shared/when'
 import DrawerButton from '../components/DrawerButton'
@@ -18,7 +20,9 @@ type Occ = Awaited<ReturnType<typeof api.listEvents>>[number]
 type Source = Awaited<ReturnType<typeof api.listCalendarSources>>[number]
 type Mode = 'day' | 'week' | 'month' | 'agenda'
 type Rsvp = 'ACCEPTED' | 'TENTATIVE' | 'DECLINED'
-type AddKind = 'caldav' | 'ics' | 'import' | 'local' | 'google'
+type AddKind = 'apple' | 'caldav' | 'ics' | 'import' | 'local' | 'google'
+
+const IS_MAC = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
 
 // ---------- dates (local wall-clock time, DST-safe via the Date constructor) ----------
 
@@ -829,8 +833,8 @@ function DetailRow({ icon, children }: { icon: ReactNode; children: ReactNode })
   )
 }
 
-function EventDetails({ ev, onClose, onEdit, onDelete, onChanged }: {
-  ev: Occ | null; onClose: () => void; onEdit: (e: Occ) => void; onDelete: (e: Occ) => void; onChanged: () => void
+function EventDetails({ ev, openTalk, onClose, onEdit, onDelete, onChanged }: {
+  ev: Occ | null; openTalk: OpenTalkConfig; onClose: () => void; onEdit: (e: Occ) => void; onDelete: (e: Occ) => void; onChanged: () => void
 }) {
   const toast = useStore((s) => s.toast)
   const compose = useStore((s) => s.compose)
@@ -897,14 +901,35 @@ function EventDetails({ ev, onClose, onEdit, onDelete, onChanged }: {
             <Linkified text={ev.location} />
           </DetailRow>
         )}
-        {ev.conference_url && (
-          <DetailRow icon={<Video size={15} />}>
-            <Button size="sm" variant="primary" onClick={() => void window.octo.openExternal(ev.conference_url!)}>
-              {t('Join meeting')}
-            </Button>
-            <div className="mt-1 truncate text-[11.5px] text-faint" title={ev.conference_url}>{ev.conference_url}</div>
-          </DetailRow>
-        )}
+        {ev.conference_url && (() => {
+          const join = resolveOpenTalkJoinUrl(ev.conference_url, openTalk.guestUrl, openTalk.hostUrl)
+          return (
+            <DetailRow icon={<Video size={15} />}>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="primary" onClick={() => void window.octo.openExternal(join.url)}>
+                  {join.isHost ? t('Join as host') : t('Join meeting')}
+                </Button>
+                {join.isHost && (
+                  <Button
+                    size="sm"
+                    variant="soft"
+                    onClick={() => {
+                      void navigator.clipboard
+                        .writeText(ev.conference_url!)
+                        .then(() => toast({ level: 'success', message: t('Guest link copied') }))
+                    }}
+                  >
+                    <Copy size={13} />
+                    {t('Copy guest link')}
+                  </Button>
+                )}
+              </div>
+              <div className="mt-1 truncate text-[11.5px] text-faint" title={ev.conference_url}>
+                {join.isHost ? `${t('Guest link')}: ${ev.conference_url}` : ev.conference_url}
+              </div>
+            </DetailRow>
+          )
+        })()}
         <DetailRow icon={<CalendarDays size={15} />}>
           <span className="text-muted">{ev.calendar_name}</span>
           {ev.readonly && <span className="ml-1.5 text-[11.5px] text-faint">{t('(read-only)')}</span>}
@@ -1516,7 +1541,13 @@ function AddSourceModal({ kind, calendars, onClose, onAdded }: { kind: AddKind; 
   const google = accounts.filter((a) => a.auth === 'oauth-google')
   const writable = useMemo(() => calendars.filter((c) => !c.readonly), [calendars])
   const mailboxAccount = accounts.find((a) => a.provider === 'mailbox' || a.email.toLowerCase().endsWith('@mailbox.org'))
-  const [tab, setTab] = useState<AddKind>(kind === 'google' && !google.length ? 'caldav' : kind)
+  const initialTab: AddKind =
+    kind === 'google' && !google.length
+      ? 'caldav'
+      : kind === 'apple' && !IS_MAC
+        ? 'import'
+        : kind
+  const [tab, setTab] = useState<AddKind>(initialTab)
   const [provider, setProvider] = useState<Provider>(mailboxAccount ? 'mailbox' : 'icloud')
   const [url, setUrl] = useState('')
   const [username, setUsername] = useState(mailboxAccount?.email || '')
@@ -1528,10 +1559,44 @@ function AddSourceModal({ kind, calendars, onClose, onAdded }: { kind: AddKind; 
   const [importCalId, setImportCalId] = useState(String((writable.find((c) => c.is_default) ?? writable[0])?.id ?? ''))
   const [importFileName, setImportFileName] = useState('')
   const [importText, setImportText] = useState('')
+  const [appleCals, setAppleCals] = useState<AppleCalendarInfo[] | null>(null)
+  const [appleSelected, setAppleSelected] = useState<Set<string>>(new Set())
+  const [appleTarget, setAppleTarget] = useState<string>('new')
+  const [appleRange, setAppleRange] = useState<'standard' | 'future' | 'all'>('standard')
+  const [appleLoading, setAppleLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const loadAppleCals = useCallback(async () => {
+    if (!IS_MAC) {
+      return
+    }
+    setAppleLoading(true)
+    setError(null)
+    try {
+      const list = await api.listAppleCalendars()
+      setAppleCals(list)
+      setAppleSelected((prev) => {
+        if (prev.size > 0) {
+          return prev
+        }
+        return list.length > 0 ? new Set([list[0].name]) : new Set()
+      })
+    } catch (e) {
+      setAppleCals([])
+      setError(errorText(e))
+    }
+    setAppleLoading(false)
+  }, [])
+
+  useEffect(() => {
+    if (tab === 'apple' && appleCals === null && !appleLoading) {
+      void loadAppleCals()
+    }
+  }, [tab, appleCals, appleLoading, loadAppleCals])
+
   const tabs: { value: AddKind; label: string }[] = [
+    ...(IS_MAC ? [{ value: 'apple' as AddKind, label: t('Apple Calendar') }] : []),
     { value: 'caldav', label: 'CalDAV' },
     { value: 'ics', label: t('ICS subscription') },
     { value: 'import', label: t('Import .ics') },
@@ -1557,7 +1622,25 @@ function AddSourceModal({ kind, calendars, onClose, onAdded }: { kind: AddKind; 
     setBusy(true)
     setError(null)
     try {
-      if (tab === 'caldav') {
+      if (tab === 'apple') {
+        const chosen = Array.from(appleSelected)
+        if (!chosen.length) {
+          throw new Error(t('Select at least one Apple Calendar.'))
+        }
+        const rangeOpts =
+          appleRange === 'all'
+            ? { daysBack: 0, daysAhead: 0 }
+            : appleRange === 'future'
+              ? { daysBack: 1, daysAhead: 365 }
+              : { daysBack: 90, daysAhead: 365 }
+        const targetCalendarId = appleTarget === 'new' ? null : Number(appleTarget)
+        let total = 0
+        for (const calName of chosen) {
+          const res = await api.importAppleCalendar(calName, { targetCalendarId, ...rangeOpts })
+          total += res.imported
+        }
+        toast({ level: 'success', message: t('Imported {n} event(s) from Apple Calendar', { n: total }) })
+      } else if (tab === 'caldav') {
         const server = url.trim() || (provider === 'nextcloud' ? '' : provider)
         if (probed && selectedUrls.size === 0) {
           throw new Error(t('Select at least one calendar.'))
@@ -1609,10 +1692,14 @@ function AddSourceModal({ kind, calendars, onClose, onAdded }: { kind: AddKind; 
           )}
           <Button
             variant="primary"
-            disabled={busy || (tab === 'import' && (!importText.trim() || !importCalId))}
+            disabled={
+              busy
+              || (tab === 'import' && (!importText.trim() || !importCalId))
+              || (tab === 'apple' && (appleLoading || appleSelected.size === 0))
+            }
             onClick={() => void submit()}
           >
-            {busy && <Spinner className="h-3.5 w-3.5" />} {tab === 'import' ? t('Import') : t('Add')}
+            {busy && <Spinner className="h-3.5 w-3.5" />} {tab === 'import' || tab === 'apple' ? t('Import') : t('Add')}
           </Button>
         </>
       }
@@ -1620,6 +1707,83 @@ function AddSourceModal({ kind, calendars, onClose, onAdded }: { kind: AddKind; 
       <div className="px-5 py-4" onKeyDown={(e) => e.key === 'Enter' && e.target instanceof HTMLInputElement && void submit()}>
         <Seg value={tab} onChange={(v) => (setTab(v), setError(null), setProbed(null))} options={tabs} />
         <div className="mt-3">
+          {tab === 'apple' && (
+            <>
+              <div className="mb-3 rounded-xl border border-line bg-surface-2/50 p-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-medium text-muted">
+                    {t('Select calendars from Apple Calendar.app:')}
+                  </span>
+                  <SmallIconButton title={t('Refresh list')} onClick={() => void loadAppleCals()}>
+                    <RefreshCw size={13} className={cx(appleLoading && 'animate-spin')} />
+                  </SmallIconButton>
+                </div>
+                {appleLoading ? (
+                  <div className="flex items-center gap-2 py-3 text-[12.5px] text-muted">
+                    <Spinner className="h-3.5 w-3.5" />
+                    {t('Reading Apple Calendar…')}
+                  </div>
+                ) : appleCals && appleCals.length > 0 ? (
+                  <div className="flex max-h-44 flex-col gap-1 overflow-y-auto">
+                    {appleCals.map((c) => {
+                      const on = appleSelected.has(c.name)
+                      return (
+                        <label
+                          key={c.name}
+                          className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-[13px] hover:bg-hover"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            onChange={() => {
+                              const next = new Set(appleSelected)
+                              if (on) {
+                                next.delete(c.name)
+                              } else {
+                                next.add(c.name)
+                              }
+                              setAppleSelected(next)
+                            }}
+                            className="accent-accent"
+                          />
+                          <span className="flex-1 truncate font-medium text-fg">{c.name}</span>
+                          {!c.writable && <span className="text-[11px] text-faint">{t('read-only')}</span>}
+                        </label>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="py-2 text-[12.5px] text-muted">
+                    {t('No calendars found in Apple Calendar.')}
+                  </div>
+                )}
+              </div>
+              <Field label={t('Import into')}>
+                <Select
+                  value={appleTarget}
+                  onChange={setAppleTarget}
+                  options={[
+                    { value: 'new', label: t('Create a new local calendar (same name)') },
+                    ...writable.map((c) => ({ value: String(c.id), label: `${c.name} · ${c.source_name}` })),
+                  ]}
+                />
+              </Field>
+              <Field label={t('Time range')}>
+                <Select
+                  value={appleRange}
+                  onChange={setAppleRange}
+                  options={[
+                    { value: 'standard', label: t('Last 3 months & next 12 months') },
+                    { value: 'future', label: t('Upcoming 12 months only') },
+                    { value: 'all', label: t('All events') },
+                  ]}
+                />
+              </Field>
+              <div className="mt-2 text-[12px] text-muted">
+                {t('Want live two-way iCloud sync instead? Switch to the CalDAV tab and choose iCloud.')}
+              </div>
+            </>
+          )}
           {tab === 'caldav' && (
             <>
               <Field label={t('Provider')}>
@@ -1741,7 +1905,7 @@ function AddSourceModal({ kind, calendars, onClose, onAdded }: { kind: AddKind; 
               <Select value={accountId} onChange={setAccountId} options={google.map((a) => ({ value: String(a.id), label: a.email }))} />
             </Field>
           )}
-          {tab !== 'import' && (
+          {tab !== 'import' && tab !== 'apple' && (
             <Field label={t('Name (optional)')}>
               <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
@@ -1770,7 +1934,8 @@ function Onboarding({ onAdd }: { onAdd: (k: AddKind) => void }) {
         <p className="mx-auto mt-2 max-w-[480px] text-[13px] text-muted">
           {t('Google accounts added with OAuth sign-in (Settings → Accounts) get their calendar automatically — events sync on their own. You can also connect another calendar:')}
         </p>
-        <div className="mt-5 grid grid-cols-3 gap-3">
+        <div className={cx('mt-5 grid gap-3', IS_MAC ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3')}>
+          {IS_MAC && card('apple', <CalendarDays size={20} />, t('Apple Calendar'), t('Import calendars directly from macOS Calendar.app'))}
           {card('caldav', <Cloud size={20} />, 'CalDAV', t('iCloud, Fastmail, mailbox.org, Nextcloud — username and password'))}
           {card('ics', <Rss size={20} />, t('ICS subscription'), t('An .ics or webcal:// link (read-only)'))}
           {card('local', <HardDrive size={20} />, t('Local'), t('A calendar only on this computer'))}
@@ -1813,6 +1978,7 @@ export default function CalendarView() {
   })
   const [calendars, setCalendars] = useState<CalendarInfo[]>([])
   const [sources, setSources] = useState<Source[] | null>(null)
+  const [openTalk, setOpenTalk] = useState<OpenTalkConfig>({ guestUrl: '', hostUrl: '', prompted: false })
   const [events, setEvents] = useState<Occ[]>([])
   const [loading, setLoading] = useState(false)
   const [syncing, setSyncing] = useState(false)
@@ -1850,9 +2016,16 @@ export default function CalendarView() {
   }, [from, to, toast])
   const loadMeta = useCallback(async () => {
     try {
-      const [c, s] = await Promise.all([api.listCalendars(), api.listCalendarSources()])
+      const [c, s, ot] = await Promise.all([
+        api.listCalendars(),
+        api.listCalendarSources(),
+        api.getOpenTalkConfig().catch(() => null),
+      ])
       setCalendars(c)
       setSources(s)
+      if (ot) {
+        setOpenTalk(ot)
+      }
     } catch (e) {
       setSources((s) => s ?? [])
       toast({ level: 'error', message: errorText(e) })
@@ -2212,7 +2385,7 @@ export default function CalendarView() {
               calendars={calendars}
               hidden={hidden}
               onToggle={toggleHidden}
-              onAdd={() => setAdding('caldav')}
+              onAdd={() => setAdding(IS_MAC ? 'apple' : 'caldav')}
               onSourceMenu={(s, e) => setSourceMenu({ x: e.clientX, y: e.clientY, s })}
             />
             <FreeSlots onPick={(s, e) => openCreate(s, e, false)} />
@@ -2226,7 +2399,7 @@ export default function CalendarView() {
           {mode === 'agenda' && <AgendaList days={days} events={visible} now={now} onOpen={setSelected} />}
         </div>
       </div>
-      <EventDetails ev={selected} onClose={() => setSelected(null)} onEdit={editEvent} onDelete={deleteEvent} onChanged={() => void loadEvents()} />
+      <EventDetails ev={selected} openTalk={openTalk} onClose={() => setSelected(null)} onEdit={editEvent} onDelete={deleteEvent} onChanged={() => void loadEvents()} />
       {editor && <EventEditor key={editor.key} req={editor} calendars={calendars} onClose={() => setEditor(null)} onSaved={reloadAfterSave} />}
       <Menu items={sourceMenu ? sourceItems(sourceMenu.s) : []} anchor={sourceMenu ? { x: sourceMenu.x, y: sourceMenu.y } : null} onClose={() => setSourceMenu(null)} />
       {modals}

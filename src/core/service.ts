@@ -421,6 +421,28 @@ export function createService(actor: ServiceActor) {
       return cal.addCalendarSource(input)
     },
     importIcsEvents: (calendarId: number, icsText: string) => (need('send', 'any'), cal.importIcsEvents(calendarId, icsText, actor)),
+    listAppleCalendars: () => {
+      if (agent) {
+        throw new AccessError(t('Only in the app.'))
+      }
+      return cal.listAppleCalendars()
+    },
+    importAppleCalendar: (
+      calendarName: string,
+      opts: { targetCalendarId?: number | null; daysBack?: number; daysAhead?: number } = {},
+    ) => {
+      if (agent) {
+        throw new AccessError(t('Only in the app.'))
+      }
+      return cal.importAppleCalendar(calendarName, opts, actor)
+    },
+    getOpenTalkConfig: () => cal.getOpenTalkConfig(),
+    setOpenTalkConfig: (patch: Parameters<typeof cal.setOpenTalkConfig>[0]) => {
+      if (agent) {
+        throw new AccessError(t('Only in the app.'))
+      }
+      return cal.setOpenTalkConfig(patch)
+    },
     removeCalendarSource: (id: number) => {
       if (agent) throw new AccessError(t('Only in the app.'))
       return cal.removeCalendarSource(id)
@@ -437,6 +459,7 @@ export function createService(actor: ServiceActor) {
       (need('send', accountsOfMessages([messageId])), cal.rsvpInvite(messageId, response, { comment, actor })),
     applyInviteCancel: (messageId: number) => (need('send', accountsOfMessages([messageId])), cal.applyInviteCancel(messageId, actor)),
     applyInviteReply: (messageId: number) => (need('send', accountsOfMessages([messageId])), cal.applyInviteReply(messageId, actor)),
+    saveInviteToCalendar: (messageId: number) => (need('send', accountsOfMessages([messageId])), cal.saveInviteToCalendar(messageId, actor)),
     rsvpEvent: (eventId: number, response: 'ACCEPTED' | 'TENTATIVE' | 'DECLINED') => (need('send', 'any'), cal.rsvpEvent(eventId, response, actor)),
     availability: (opts: Parameters<typeof cal.findAvailability>[0]) => cal.findAvailability(opts),
 
