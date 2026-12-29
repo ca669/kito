@@ -119,12 +119,14 @@ function moveMessages(rows: Row[], target: { toRole?: FolderRole; toFolderId?: n
 function setFlag(rows: Row[], flag: '\\Seen' | '\\Flagged', on: boolean, actor: Actor, entry: UndoEntry): void {
   const col = flag === '\\Seen' ? 'seen' : 'flagged'
   const targets = rows.filter((r) => !!r[col] !== on)
+  // Sync \Seen immediately to IMAP (undo still reverts via remove \Seen) so read state never lags behind server sync.
+  const delayMs = flag === '\\Seen' ? 0 : delayFor(actor)
   for (const [accountId, list] of groupByAccount(targets)) {
     const ids = list.map((r) => r.id)
     run(`UPDATE messages SET ${col} = ? WHERE id IN (${inList(ids)})`, on ? 1 : 0, ...ids)
     const revert = { flags: list.map((r) => ({ id: r.id, seen: r.seen, flagged: r.flagged })) }
     entry.opIds.push(
-      enqueue('flags', accountId, { messageIds: ids, ...(on ? { add: [flag] } : { remove: [flag] }), revert }, { delayMs: delayFor(actor), actor }),
+      enqueue('flags', accountId, { messageIds: ids, ...(on ? { add: [flag] } : { remove: [flag] }), revert }, { delayMs, actor }),
     )
   }
 }

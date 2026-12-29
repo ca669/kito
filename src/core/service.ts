@@ -329,7 +329,14 @@ export function createService(actor: ServiceActor) {
       return drafts.cancelSend(id, actor)
     },
     scheduled: () => drafts.scheduledDrafts().filter((d) => readable().has(d.account_id)),
-    adoptServerDraft: (messageId: number) => (need('triage', accountsOfMessages([messageId])), drafts.adoptServerDraft(messageId)),
+    async adoptServerDraft(messageId: number) {
+      need('triage', accountsOfMessages([messageId]))
+      const m = get<{ account_id: number; body_state: number }>('SELECT account_id, body_state FROM messages WHERE id = ?', messageId)
+      if (m && m.body_state !== 1) {
+        await sync.get(m.account_id).fetchBody(messageId).catch(() => undefined)
+      }
+      return drafts.adoptServerDraft(messageId)
+    },
     /** Save pasted/dropped bytes as a temporary file the draft can reference. */
     stageAttachment(filename: string, data: Uint8Array) {
       const dir = path.join(tmpDir(), String(now()))

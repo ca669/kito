@@ -198,13 +198,16 @@ export async function runMcp(): Promise<void> {
 
   const addrList = z.array(z.string()).optional().describe('addresses: "a@b.com" or "Name <a@b.com>"')
   server.registerTool('save_draft', {
-    description: 'Creates or edits a draft (its ID never changes). Body in markdown. To reply in a conversation: reply_to = ID of its latest message. The signature is added automatically (no_signature=true turns it off). Template: template + placeholders.',
+    description: 'Creates or edits a draft (its ID never changes). Pass body_markdown (or body / text / html) for the message body. To reply in a conversation: reply_to = ID of its latest message. The signature is added automatically (no_signature=true turns it off). Template: template + placeholders.',
     inputSchema: {
       draft_id: z.number().int().optional().describe('pass to edit an existing draft'),
       account: z.string().optional().describe('sender address (account or alias)'),
       to: addrList, cc: addrList, bcc: addrList,
       subject: z.string().optional(),
-      body_markdown: z.string().optional(),
+      body_markdown: z.string().optional().describe('message body in markdown'),
+      body: z.string().optional().describe('alias for body_markdown'),
+      text: z.string().optional().describe('plain-text message body'),
+      html: z.string().optional().describe('HTML message body'),
       reply_to: z.number().int().optional(),
       reply_all: z.boolean().optional(),
       forward: z.number().int().optional(),
@@ -213,19 +216,63 @@ export async function runMcp(): Promise<void> {
       placeholders: z.record(z.string()).optional(),
       no_signature: z.boolean().optional(),
     },
-  }, wrap((a: { draft_id?: number; account?: string; to?: string[]; cc?: string[]; bcc?: string[]; subject?: string; body_markdown?: string; reply_to?: number; reply_all?: boolean; forward?: number; attachments?: string[]; template?: string; placeholders?: Record<string, string>; no_signature?: boolean }) => {
+  }, wrap((a: {
+    draft_id?: number
+    account?: string
+    to?: string[]
+    cc?: string[]
+    bcc?: string[]
+    subject?: string
+    body_markdown?: string
+    body?: string
+    text?: string
+    html?: string
+    reply_to?: number
+    reply_all?: boolean
+    forward?: number
+    attachments?: string[]
+    template?: string
+    placeholders?: Record<string, string>
+    no_signature?: boolean
+  }) => {
     const atts = (a.attachments || []).map((p) => {
       if (!fs.existsSync(p)) throw new Error(`File not found: ${p}`)
       return { filename: path.basename(p), path: p, size: fs.statSync(p).size }
     })
     const d = svc.saveDraft({
-      id: a.draft_id, from_email: a.account, to: a.to, cc: a.cc, bcc: a.bcc, subject: a.subject, markdown: a.body_markdown,
-      reply_to_message_id: a.reply_to, reply_all: a.reply_all, forward_of_message_id: a.forward,
+      id: a.draft_id,
+      from_email: a.account,
+      to: a.to,
+      cc: a.cc,
+      bcc: a.bcc,
+      subject: a.subject,
+      html: a.html,
+      markdown: a.body_markdown ?? a.body,
+      text: a.text,
+      reply_to_message_id: a.reply_to,
+      reply_all: a.reply_all,
+      forward_of_message_id: a.forward,
       attachments: atts.length ? [...(a.draft_id ? svc.getDraft(a.draft_id).attachments : []), ...atts] : undefined,
-      template_id: a.template ? svc.getTemplate(a.template).id : undefined, placeholders: a.placeholders,
-      signature: a.no_signature ? false : undefined, source: 'mcp',
+      template_id: a.template ? svc.getTemplate(a.template).id : undefined,
+      placeholders: a.placeholders,
+      signature: a.no_signature ? false : undefined,
+      source: 'mcp',
     })
-    return ok({ draft_id: d.id, from: d.from_email, to: d.to, cc: d.cc, subject: d.subject, attachments: d.attachments.map((x) => x.filename), open_link: `kito-mail://draft/${d.id}` }, 'Draft saved. Show the user the open_link link.')
+    const plainPreview = (d.text || d.html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+    return ok(
+      {
+        draft_id: d.id,
+        from: d.from_email,
+        to: d.to,
+        cc: d.cc,
+        subject: d.subject,
+        body_length: plainPreview.length,
+        body_preview: plainPreview.slice(0, 160),
+        attachments: d.attachments.map((x) => x.filename),
+        open_link: `kito-mail://draft/${d.id}`,
+      },
+      'Draft saved. Show the user the open_link link.',
+    )
   }))
 
   server.registerTool('delete_draft', { description: 'Permanently deletes a draft.', inputSchema: { draft_id: z.number().int() } },

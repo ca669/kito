@@ -6,6 +6,7 @@ import type { Account, Address, FolderRole, SyncStatus } from '../shared/types'
 import { getAccount, imapAuth, imapOptions, listAccounts, myAddresses } from './accounts'
 import { all, get, inList, insert, now, parseJson, type Row, run, tx, update } from './db'
 import { bus, log } from './events'
+import { pendingFlagMessageIds } from './ops'
 import {
   analyzeStructure, decodeBuffer, headerValue, htmlToText, makeSnippet, normMsgId, parseMsgIds,
   type Structure, toAddress, toAddresses,
@@ -424,9 +425,14 @@ export class AccountSync {
     }
     const gone = local.filter((m) => !present.has(m.uid))
     if (!updates.length && !gone.length) return
+    // Re-check pending/running flag ops right before applying server flags so messages
+    // marked read locally while syncFlags was in flight are never reverted to unread.
+    const pendingFlags = pendingFlagMessageIds(this.acc.id)
+    const safeUpdates = pendingFlags.size ? updates.filter(([id]) => !pendingFlags.has(id)) : updates
+    if (!safeUpdates.length && !gone.length) return
     const touched = new Set<number>()
     tx(() => {
-      for (const [id, fl, labels] of updates) {
+      for (const [id, fl, labels] of safeUpdates) {
         run(
           'UPDATE messages SET seen = ?, flagged = ?, answered = ?, keywords = ?, gm_labels = COALESCE(?, gm_labels) WHERE id = ?',
           fl.seen, fl.flagged, fl.answered, JSON.stringify(fl.keywords), labels, id,
@@ -515,7 +521,9 @@ export class AccountSync {
     const exists = get<{ id: number }>('SELECT id FROM messages WHERE folder_id = ? AND uid = ?', f.id, m.uid)
     const fl = flagsOf(m.flags)
     if (exists) {
-      run('UPDATE messages SET seen = ?, flagged = ?, answered = ? WHERE id = ?', fl.seen, fl.flagged, fl.answered, exists.id)
+      if (!pendingFlagMessageIds(this.acc.id).has(exists.id)) {
+        run('UPDATE messages SET seen = ?, flagged = ?, answered = ? WHERE id = ?', fl.seen, fl.flagged, fl.answered, exists.id)
+      }
       return null
     }
     const env = m.envelope || ({} as NonNullable<FetchMessageObject['envelope']>)

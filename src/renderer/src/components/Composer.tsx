@@ -239,8 +239,11 @@ export default function Composer({ request, standalone = false }: { request: Com
     },
   })
 
-  // initialise the draft from the request
+  // initialise the draft from the request (wait until TipTap editor is mounted so setContent never drops the body)
   useEffect(() => {
+    if (!editor) {
+      return
+    }
     let cancelled = false
     void (async () => {
       try {

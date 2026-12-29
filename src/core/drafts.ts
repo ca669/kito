@@ -6,7 +6,7 @@ import { findAccount, getAccount, listAccounts, myAddresses } from './accounts'
 import { all, get, insert, now, parseJson, type Row, run, update } from './db'
 import { bus } from './events'
 import { record } from './history'
-import { escapeHtml, markdownToHtml, normalizeSubject, parseAddressList, textToHtml } from './mime'
+import { escapeHtml, htmlToText, markdownToHtml, normalizeSubject, parseAddressList, textToHtml } from './mime'
 import { cancelOps, enqueue } from './ops'
 import { getKV, getSettings, setKV } from './settings'
 
@@ -322,7 +322,7 @@ export function saveDraft(input: DraftInput): DraftView {
     ...(input.cc !== undefined ? { cc_json: JSON.stringify(normalizeAddresses(input.cc)) } : {}),
     ...(input.bcc !== undefined ? { bcc_json: JSON.stringify(normalizeAddresses(input.bcc)) } : {}),
     ...(input.subject !== undefined ? { subject: input.subject } : {}),
-    ...(html !== undefined ? { html } : {}),
+    ...(html !== undefined ? { html, text: htmlToText(html) } : {}),
     ...(input.attachments !== undefined ? { attachments_json: JSON.stringify(input.attachments) } : {}),
     signature: wantSignature ? 1 : 0,
     thread_id: threadId,

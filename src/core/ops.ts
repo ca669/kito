@@ -68,13 +68,29 @@ function revertLocal(p: OpPayload) {
 }
 
 let kickTimer: NodeJS.Timeout | null = null
+let kickAt = Number.POSITIVE_INFINITY
 let running = false
 let onIdleWaiters: (() => void)[] = []
 
 function scheduleKick(delayMs: number) {
-  if (process.env.OCTO_NO_AUTORUN) return
-  if (kickTimer) clearTimeout(kickTimer)
-  kickTimer = setTimeout(() => void processOps(), Math.max(50, delayMs + 50))
+    if (process.env.OCTO_NO_AUTORUN) {
+        return
+    }
+    const wait = Math.max(50, delayMs + 50)
+    const target = Date.now() + wait
+    // Never push back an earlier scheduled wakeup (prevents starvation during rapid triage)
+    if (kickTimer && target >= kickAt) {
+        return
+    }
+    if (kickTimer) {
+        clearTimeout(kickTimer)
+    }
+    kickAt = target
+    kickTimer = setTimeout(() => {
+        kickTimer = null
+        kickAt = Number.POSITIVE_INFINITY
+        void processOps()
+    }, wait)
 }
 
 /** Execute every runnable op. Safe to call concurrently from several processes. */
@@ -136,7 +152,23 @@ export async function drainOps(timeoutMs = 60_000): Promise<void> {
 }
 
 export function pendingOps(): Row[] {
-  return all("SELECT * FROM ops WHERE status IN ('pending','running','error') ORDER BY id DESC LIMIT 100")
+    return all("SELECT * FROM ops WHERE status IN ('pending','running','error') ORDER BY id DESC LIMIT 100")
+}
+
+/** Message IDs that currently have an unsynced local flag change queued or in-flight to IMAP. */
+export function pendingFlagMessageIds(accountId: number): Set<number> {
+    const rows = all<{ payload: string }>(
+        "SELECT payload FROM ops WHERE account_id = ? AND kind = 'flags' AND status IN ('pending', 'running')",
+        accountId,
+    )
+    const out = new Set<number>()
+    for (const r of rows) {
+        const p = parseJson<OpPayload>(r.payload, {})
+        for (const id of p.messageIds || []) {
+            out.add(id)
+        }
+    }
+    return out
 }
 
 // ---------- executors ----------
