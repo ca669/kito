@@ -817,7 +817,7 @@ function AutoSummary({ thread, onClose }: { thread: ThreadSummary; onClose: () =
                 <div
                   key={item}
                   className={cx(
-                    'group flex items-start gap-2.5 rounded-lg border px-2.5 py-1.5 transition-colors',
+                    'group flex items-center gap-2.5 rounded-lg border px-2.5 py-1.5 transition-colors',
                     isAdded
                       ? 'border-accent/40 bg-accent-soft/70'
                       : 'border-line/80 bg-surface/80 hover:border-accent/40',
@@ -828,7 +828,7 @@ function AutoSummary({ thread, onClose }: { thread: ThreadSummary; onClose: () =
                     onClick={() => void toggleAddTodo(item)}
                     title={isAdded ? t('Remove from To-Do list') : t('Add to To-Do list')}
                     className={cx(
-                      'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors',
+                      'flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors',
                       isAdded
                         ? 'text-accent'
                         : 'text-faint hover:bg-hover hover:text-accent',

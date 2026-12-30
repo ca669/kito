@@ -56,8 +56,76 @@ export function buildHistory(draft: Record<string, any>): { html: string; attach
   }
 }
 
+export interface InlineImageAttachment {
+    filename: string
+    content: Buffer
+    contentType: string
+    cid: string
+    contentDisposition: 'inline'
+}
+
+const DATA_URI_IMG_RE = /(\bsrc\s*=\s*)(["'])(data:image\/([a-z0-9.+-]+)((?:;[^,"']*)*);base64,([A-Za-z0-9+/=\s]+))\2/gi
+
+function extForImageSubtype(subtype: string): string {
+    if (subtype === 'jpeg') {
+        return 'jpg'
+    }
+    if (subtype === 'svg+xml') {
+        return 'svg'
+    }
+    return subtype.replace(/[^a-z0-9]/g, '') || 'png'
+}
+
+/**
+ * Convert embedded `data:image/...;base64,...` URIs (including non-standard `;filename=...`
+ * parameters) into RFC-compliant `cid:` inline attachments (`multipart/related`) and
+ * deduplicate identical images across quoted history. Prevents Open-Xchange / mailbox.org
+ * server errors on reply and ensures inline signature logos render in Gmail/Outlook/Apple Mail.
+ */
+export function extractDataUriImages(html: string): { html: string; attachments: InlineImageAttachment[] } {
+    const byHash = new Map<string, InlineImageAttachment>()
+    const attachments: InlineImageAttachment[] = []
+    let seq = 0
+
+    const rewritten = html.replace(
+        DATA_URI_IMG_RE,
+        (full, prefix: string, quote: string, _uri: string, rawSubtype: string, params: string, rawB64: string) => {
+            const cleanedB64 = rawB64.replace(/\s+/g, '')
+            if (!cleanedB64) {
+                return full
+            }
+            const buf = Buffer.from(cleanedB64, 'base64')
+            if (!buf.length) {
+                return full
+            }
+            const subtype = rawSubtype.toLowerCase()
+            const hash = crypto.createHash('sha256').update(subtype).update('\0').update(buf).digest('hex').slice(0, 16)
+            let att = byHash.get(hash)
+            if (!att) {
+                seq++
+                const fnMatch = params.match(/;\s*filename=([^;,\s]+)/i)
+                const rawName = fnMatch?.[1]?.replace(/[^a-zA-Z0-9._-]/g, '_') || ''
+                const filename = rawName || `image-${seq}.${extForImageSubtype(subtype)}`
+                const cid = `img-${hash}@kito.mail`
+                att = {
+                    filename,
+                    content: buf,
+                    contentType: `image/${subtype}`,
+                    cid,
+                    contentDisposition: 'inline',
+                }
+                byHash.set(hash, att)
+                attachments.push(att)
+            }
+            return `${prefix}${quote}cid:${att.cid}${quote}`
+        },
+    )
+
+    return { html: rewritten, attachments }
+}
+
 async function resolveAttachments(atts: DraftAttachment[], accountId: number) {
-  const out: { filename: string; path?: string; content?: Buffer; contentType?: string; cid?: string }[] = []
+  const out: { filename: string; path?: string; content?: Buffer; contentType?: string; cid?: string; contentDisposition?: 'inline' | 'attachment' }[] = []
   for (const a of atts) {
     if (a.path.startsWith('octo-att:')) {
       const attId = Number(a.path.slice('octo-att:'.length))
@@ -98,8 +166,11 @@ export async function buildMime(
   )
   const fromName = d.from_name || identity?.name || acc.name
   const history = d.html?.includes('octo-quote') ? { html: '', attachments: [] } : buildHistory(d)
-  const html = `<div dir="auto">${d.html || ''}</div>${history.html}`
-  const attachments = await resolveAttachments([...parseJson<DraftAttachment[]>(d.attachments_json, []), ...history.attachments], acc.id)
+  const rawHtml = `<div dir="auto">${d.html || ''}</div>${history.html}`
+  const extracted = extractDataUriImages(rawHtml)
+  const html = extracted.html
+  const resolvedAtts = await resolveAttachments([...parseJson<DraftAttachment[]>(d.attachments_json, []), ...history.attachments], acc.id)
+  const attachments = [...resolvedAtts, ...extracted.attachments]
   const messageId = opts.messageId || d.msgid || newMessageId(fromEmail)
   const autoBcc = getKV<string>(`autoBcc:${acc.id}`, '')
 
