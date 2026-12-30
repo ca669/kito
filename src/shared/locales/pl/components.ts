@@ -341,6 +341,7 @@ const dict: Dictionary = {
       'nowych nadawców czeka na Twoją decyzję',
     ],
     'Removed {n} tracking pixel.': ['Usunięto {n} piksel śledzący.', 'Usunięto {n} piksele śledzące.', 'Usunięto {n} pikseli śledzących.'],
+    '{n} conversation': ['{n} wątek', '{n} wątki', '{n} wątków'],
   },
 }
 export default dict

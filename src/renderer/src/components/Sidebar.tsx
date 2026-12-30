@@ -93,7 +93,10 @@ function Item({
           setDragOver(true)
         }
       }}
-      onDragLeave={() => {
+      onDragLeave={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          return
+        }
         if (dragOver) {
           setDragOver(false)
         }
@@ -113,18 +116,18 @@ function Item({
         'group flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left transition-colors',
         compact ? 'h-7 text-[13px]' : 'h-8 text-[13.5px]',
         dragOver
-          ? 'bg-accent-soft font-medium text-accent ring-2 ring-accent/70'
+          ? 'bg-accent font-semibold text-accent-fg shadow-xs ring-2 ring-accent/40'
           : isActive
             ? 'bg-accent-soft font-medium text-accent'
             : 'text-fg hover:bg-hover',
         dim && !isActive && !dragOver && 'text-muted',
       )}
     >
-      <span className={cx('flex w-4 justify-center', !isActive && !dragOver && 'text-muted')} style={color && !isActive && !dragOver ? { color } : undefined}>
+      <span className={cx('flex w-4 justify-center', dragOver ? 'text-accent-fg' : !isActive && 'text-muted')} style={color && !isActive && !dragOver ? { color } : undefined}>
         {icon}
       </span>
       <span className="flex-1 truncate">{label}</span>
-      {!!count && <span className={cx('text-[11.5px] tabular-nums', isActive || dragOver ? 'text-accent' : 'text-muted')}>{count > 999 ? '999+' : count}</span>}
+      {!!count && <span className={cx('text-[11.5px] tabular-nums', dragOver ? 'text-accent-fg/90' : isActive ? 'text-accent' : 'text-muted')}>{count > 999 ? '999+' : count}</span>}
     </button>
   )
 }
@@ -342,7 +345,10 @@ function AccountBlock({ account, folders, defaultOpen }: { account: Account; fol
             }, 450)
           }
         }}
-        onDragLeave={() => {
+        onDragLeave={(e) => {
+          if (e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            return
+          }
           setDragOver(false)
           if (expandTimer.current) {
             clearTimeout(expandTimer.current)
@@ -364,7 +370,7 @@ function AccountBlock({ account, folders, defaultOpen }: { account: Account; fol
         className={cx(
           'group flex h-8 items-center gap-1 rounded-lg px-1.5 transition-colors',
           dragOver
-            ? 'bg-accent-soft text-accent ring-2 ring-accent/70'
+            ? 'bg-accent font-semibold text-accent-fg shadow-xs ring-2 ring-accent/40'
             : isInboxActive
               ? 'bg-accent-soft text-accent'
               : 'text-fg hover:bg-hover',

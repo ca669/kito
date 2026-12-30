@@ -74,6 +74,7 @@ ${cliCmd}
   - \`${cliCmd} draft --delete <ID> --confirm\`
   - \`${cliCmd} event delete <ID> --confirm\`
 - **Never** pass \`--confirm\` without explicit user approval in the current turn. Always run without \`--confirm\` first and show the preview to the user.
+- **Sandbox / write access:** Kito stores its SQLite database outside the project workspace (\`~/Library/Application Support/Kito\` on macOS, \`~/.config/Kito\` on Linux, \`%APPDATA%\\Kito\` on Windows). Read commands may work in a read-only sandbox, while write commands (\`draft\`, \`send\`, \`action\`, \`event\`, \`todo\`) need write access to that directory. If a write fails with \`attempt to write a readonly database\` or \`EPERM\`, re-run the command outside the sandbox (with user approval) or ask the user to allow write access to the Kito data directory.
 
 ## Command discovery
 

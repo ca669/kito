@@ -11,6 +11,7 @@ import { parseWhen } from '../shared/when'
 import { engineRunning, initCore, lastSyncAge, startEngine, systemLocale } from '../core/boot'
 import { all, get } from '../core/db'
 import { drainOps } from '../core/ops'
+import { dataDir } from '../core/paths'
 import { createService } from '../core/service'
 import { installAgentSkill, listAgentSkills, removeAgentSkill, type SkillTarget } from '../core/skills'
 import { sync } from '../core/sync'
@@ -846,7 +847,14 @@ main()
     process.exit(0)
   })
   .catch(async (e: Error) => {
-    process.stderr.write(t('Error: {message}', { message: e.message }) + '\n')
+    const msg = e.message || String(e)
+    if (/readonly database|SQLITE_READONLY/i.test(msg)) {
+      process.stderr.write(
+        `Error: ${msg}\nHint: Kito's database (${dataDir()}) is read-only in this environment — usually because an AI agent/CLI sandbox blocks writes outside the workspace. Re-run outside the sandbox (with user approval) or check file permissions on ${dataDir()}.\n`,
+      )
+    } else {
+      process.stderr.write(t('Error: {message}', { message: msg }) + '\n')
+    }
     if (process.env.OCTO_DEBUG) process.stderr.write(`${e.stack}\n`)
     await sync.stopAll().catch(() => undefined)
     process.exit(e instanceof CliError ? 2 : 1)

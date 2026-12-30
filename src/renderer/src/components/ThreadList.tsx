@@ -122,6 +122,7 @@ const ThreadRow = memo(function ThreadRow({
     : displayName(th.from)
   const readAction: DragAction = th.unread ? 'read' : 'unread'
   const stripBtn = compact ? 'h-[17px] w-[17px]' : 'h-[19px] w-[19px]'
+  const [htmlDragging, setHtmlDragging] = useState(false)
   const rowBg = dragTone === 'trash'
     ? 'bg-danger/15'
     : dragTone === 'archive'
@@ -146,7 +147,40 @@ const ThreadRow = memo(function ThreadRow({
         e.dataTransfer.effectAllowed = 'move'
         e.dataTransfer.setData('application/x-kito-threads', JSON.stringify({ ids }))
         e.dataTransfer.setData('text/plain', th.subject || '')
+        setHtmlDragging(true)
+
+        // Compact floating drag pill offset away from the cursor tip so sidebar folders stay unobstructed
+        const label =
+          ids.length > 1
+            ? tp(ids.length, '{n} conversation', '{n} conversations')
+            : (th.subject || th.from.name || th.from.email || t('(no subject)')).slice(0, 32)
+        const pill = document.createElement('div')
+        pill.textContent = label
+        pill.style.cssText = [
+          'position:fixed',
+          'top:-9999px',
+          'left:-9999px',
+          'display:inline-flex',
+          'align-items:center',
+          'gap:6px',
+          'max-width:220px',
+          'padding:5px 11px',
+          'border-radius:9999px',
+          'background:var(--accent)',
+          'color:var(--accent-fg)',
+          'font-size:12px',
+          'font-weight:600',
+          'white-space:nowrap',
+          'overflow:hidden',
+          'text-overflow:ellipsis',
+          'box-shadow:0 6px 18px rgba(0,0,0,0.22)',
+          'pointer-events:none',
+        ].join(';')
+        document.body.appendChild(pill)
+        e.dataTransfer.setDragImage(pill, -12, -10)
+        requestAnimationFrame(() => pill.remove())
       }}
+      onDragEnd={() => setHtmlDragging(false)}
       onClick={(e) => onOpen(th, e)}
       onContextMenu={(e) => onMenu(th, e)}
       onPointerEnter={() => isDragging && onDragEnter(rowIndex)}
@@ -155,6 +189,7 @@ const ThreadRow = memo(function ThreadRow({
         compact ? 'py-2' : 'py-3',
         nested && 'pl-5',
         rowBg,
+        htmlDragging && 'opacity-45',
       )}
     >
       <div className="relative flex w-5 shrink-0 items-center justify-center">

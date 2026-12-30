@@ -345,5 +345,6 @@ export default {
       '{n} Tracking-Pixel entfernt.',
       '{n} Tracking-Pixel entfernt.',
     ],
+    '{n} conversation': ['{n} Unterhaltung', '{n} Unterhaltungen', '{n} Unterhaltungen'],
   },
 } satisfies Dictionary
